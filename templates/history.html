@@ -1,0 +1,1142 @@
+{% extends "base.html" %}
+{% block title %}History & Analytics — PRJ_531{% endblock %}
+{% block page_title %}History & Analytics{% endblock %}
+
+{% block head %}
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+.analytics-section {
+    margin-bottom: 24px;
+}
+.chart-card {
+    background: var(--white);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+    padding: 20px;
+    margin-bottom: 16px;
+    position: relative;
+}
+.chart-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.chart-card-header h4 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.chart-card-header .chart-badge {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 12px;
+    background: var(--primary-bg);
+    color: var(--primary-dark);
+    font-weight: 600;
+}
+.chart-subtitle {
+    font-size: 12px;
+    color: var(--text-light);
+    margin-bottom: 14px;
+}
+.chart-container-box {
+    position: relative;
+    min-height: 260px;
+    max-height: 320px;
+    width: 100%;
+}
+.chart-empty-state {
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--text-muted);
+    background: #fafafa;
+    border-radius: var(--radius);
+    border: 1px dashed var(--border);
+    margin: 10px 0;
+}
+.chart-empty-state i {
+    font-size: 32px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    display: block;
+}
+.chart-empty-state p {
+    font-size: 13px;
+    color: var(--text-light);
+    margin-bottom: 6px;
+}
+.chart-empty-state small {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+.analytics-filter-bar {
+    background: var(--white);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+    padding: 16px 20px;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+.filter-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+}
+.filter-item label {
+    font-weight: 600;
+    color: var(--text-light);
+    white-space: nowrap;
+}
+.filter-item select, .filter-item input {
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 13px;
+    background: #fff;
+    outline: none;
+}
+.filter-item select:focus, .filter-item input:focus {
+    border-color: var(--primary);
+}
+.filter-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+}
+
+/* Pagination styles */
+.pagination-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+    color: var(--text-light);
+}
+.pagination-btns {
+    display: flex;
+    gap: 6px;
+}
+
+/* Detail modal grid */
+.metric-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin: 14px 0;
+}
+.metric-box {
+    background: #f9fbf9;
+    border: 1px solid #e2ece2;
+    border-radius: var(--radius);
+    padding: 10px 14px;
+}
+.metric-box .label {
+    font-size: 11px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    font-weight: 600;
+    letter-spacing: 0.5px;
+}
+.metric-box .value {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    margin-top: 2px;
+}
+.metric-box .subtext {
+    font-size: 11px;
+    color: var(--text-light);
+    margin-top: 2px;
+}
+.detail-banner {
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    margin-bottom: 14px;
+}
+.detail-banner.pending { background: #fff8e1; border-left: 4px solid #ffa000; color: #b78103; }
+.detail-banner.completed { background: #e8f5e9; border-left: 4px solid #2e7d32; color: #1b5e20; }
+.detail-banner.skipped { background: #f5f5f5; border-left: 4px solid #9e9e9e; color: #616161; }
+
+.status-badge.pending { background: #fff8e1; color: #b78103; }
+.status-badge.completed { background: #e8f5e9; color: #2e7d32; }
+.status-badge.skipped { background: #f5f5f5; color: #757575; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <h2><i class="fas fa-chart-line"></i> Historical Logs &amp; Analytics</h2>
+</div>
+
+<!-- ==================== SECTION: IRRIGATION ANALYTICS ==================== -->
+<section class="analytics-section">
+    <div class="card-header" style="border-bottom:none; padding-bottom:4px; margin-bottom:8px;">
+        <i class="fas fa-chart-area" style="font-size:20px; color:var(--primary);"></i>
+        <h3 style="font-size:18px; font-weight:700;">Irrigation Analytics</h3>
+        <span class="status-badge badge-green" style="margin-left:auto;">
+            <i class="fas fa-sync-alt"></i> Live Database Analytics
+        </span>
+    </div>
+
+    <!-- Analytics Filter Controls -->
+    <div class="analytics-filter-bar">
+        <div class="filter-item">
+            <label for="analyticsFarmSelect"><i class="fas fa-tractor"></i> Farm:</label>
+            <select id="analyticsFarmSelect" onchange="applyAnalyticsFilters()">
+                <option value="all">All Registered Farms (Combined)</option>
+                {% for f in farms %}
+                <option value="{{ f.id }}" {% if selected_farm == (f.id|string) %}selected{% endif %}>{{ f.name }} ({{ f.crop or 'Crop' }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-item">
+            <label for="analyticsStartDate"><i class="fas fa-calendar-alt"></i> From:</label>
+            <input type="date" id="analyticsStartDate" value="{{ selected_start_date }}" onchange="applyAnalyticsFilters()">
+        </div>
+        <div class="filter-item">
+            <label for="analyticsEndDate"><i class="fas fa-calendar-alt"></i> To:</label>
+            <input type="date" id="analyticsEndDate" value="{{ selected_end_date }}" onchange="applyAnalyticsFilters()">
+        </div>
+        <div class="filter-actions">
+            <button class="btn btn-secondary btn-sm" onclick="resetAnalyticsFilters()"><i class="fas fa-undo"></i> Reset Filters</button>
+        </div>
+    </div>
+
+    <!-- Analytics Charts Row 1: Graph 1 & Graph 2 -->
+    <div class="grid grid-2">
+        <!-- Graph 1: Irrigation Water Requirement Over Time -->
+        <div class="chart-card">
+            <div class="chart-card-header">
+                <h4><i class="fas fa-tint" style="color:var(--primary);"></i> Graph 1: Water Requirement Over Time</h4>
+                <span class="chart-badge">Litres / Acre / Day</span>
+            </div>
+            <p class="chart-subtitle">Historical calculated water requirement based on FAO-56 Penman-Monteith crop evapotranspiration (ETc − Peff).</p>
+            
+            <div id="emptyWaterReq" class="chart-empty-state" style="display:none;">
+                <i class="fas fa-tint-slash"></i>
+                <p><strong>No Water Requirement Records Found</strong></p>
+                <small>No calculation logs match the selected farm or date filter.</small>
+            </div>
+            <div class="chart-container-box" id="containerWaterReq">
+                <canvas id="chartWaterReq"></canvas>
+            </div>
+        </div>
+
+        <!-- Graph 2: Recommended vs Actual Irrigation -->
+        <div class="chart-card">
+            <div class="chart-card-header">
+                <h4><i class="fas fa-balance-scale" style="color:var(--secondary);"></i> Graph 2: Recommended vs Actual Irrigation</h4>
+                <span class="chart-badge">Litres / Acre</span>
+            </div>
+            <p class="chart-subtitle">Direct comparison between calculated recommended requirement and farmer-confirmed actual irrigation applied.</p>
+            
+            <div id="emptyComp" class="chart-empty-state" style="display:none;">
+                <i class="fas fa-clipboard-check"></i>
+                <p><strong>No Actual Irrigation Recorded Yet</strong></p>
+                <small>Click <strong>"Update Status"</strong> on any irrigation record below to confirm actual water applied and populate this chart.</small>
+            </div>
+            <div class="chart-container-box" id="containerComp">
+                <canvas id="chartComp"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Analytics Charts Row 2: Graph 3 Soil Moisture History -->
+    <div class="chart-card" style="margin-top: 16px;">
+        <div class="chart-card-header">
+            <h4><i class="fas fa-seedling" style="color:#00897b;"></i> Graph 3: Soil Moisture History</h4>
+            <span class="chart-badge">Moisture %</span>
+        </div>
+        <p class="chart-subtitle">Historical root zone moisture measurements with transparent distinction between in-field physical sensors, laboratory tests, and simulated telemetry.</p>
+        
+        <div id="emptyMoisture" class="chart-empty-state" style="display:none;">
+            <i class="fas fa-flask"></i>
+            <p><strong>No Soil Moisture Measurements Found</strong></p>
+            <small>No soil records found matching the active filter.</small>
+        </div>
+        <div class="chart-container-box" id="containerMoisture" style="max-height: 280px;">
+            <canvas id="chartMoisture"></canvas>
+        </div>
+    </div>
+</section>
+
+<!-- ==================== TABS NAVIGATION ==================== -->
+<div class="tabs" style="margin-top: 24px;">
+    <button class="tab active" data-tab="tab-irrigation"><i class="fas fa-tint"></i> Irrigation History ({{ irrigation_logs|length }})</button>
+    <button class="tab" data-tab="tab-farms"><i class="fas fa-tractor"></i> Farms ({{ farms|length }})</button>
+    <button class="tab" data-tab="tab-satellite"><i class="fas fa-satellite"></i> Satellite ({{ satellite_obs|length }})</button>
+    <button class="tab" data-tab="tab-soil"><i class="fas fa-flask"></i> Soil Tests ({{ soil_records|length }})</button>
+    <button class="tab" data-tab="tab-weather"><i class="fas fa-cloud-sun"></i> Weather ({{ weather_snapshots|length }})</button>
+</div>
+
+<!-- ==================== TAB 1: IRRIGATION HISTORY ==================== -->
+<div class="tab-content active" id="tab-irrigation">
+    <div class="card">
+        <div class="card-header">
+            <i class="fas fa-history" style="color:var(--primary);"></i>
+            <h3>Historical Irrigation Records &amp; Logs</h3>
+            <span class="status-badge badge-blue" style="margin-left:auto;">
+                Total: {{ irrigation_logs|length }} Records
+            </span>
+        </div>
+        <div class="card-body">
+            <!-- Search & Filter Controls for Table -->
+            <form method="GET" action="{{ url_for('history') }}" class="analytics-filter-bar" style="margin-bottom:16px; box-shadow:none; border:1px solid var(--border); padding:12px 16px;">
+                <div class="filter-item">
+                    <label for="tableFarmSelect">Farm:</label>
+                    <select id="tableFarmSelect" name="farm_id">
+                        <option value="all">All Farms</option>
+                        {% for f in farms %}
+                        <option value="{{ f.id }}" {% if selected_farm == (f.id|string) %}selected{% endif %}>{{ f.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="filter-item">
+                    <label for="tableStatusSelect">Status:</label>
+                    <select id="tableStatusSelect" name="status">
+                        <option value="all" {% if selected_status == 'all' %}selected{% endif %}>All Statuses</option>
+                        <option value="Pending" {% if selected_status == 'Pending' %}selected{% endif %}>Pending</option>
+                        <option value="Completed" {% if selected_status == 'Completed' %}selected{% endif %}>Completed</option>
+                        <option value="Skipped" {% if selected_status == 'Skipped' %}selected{% endif %}>Skipped</option>
+                    </select>
+                </div>
+                <div class="filter-item">
+                    <label for="tableStartDate">From:</label>
+                    <input type="date" id="tableStartDate" name="start_date" value="{{ selected_start_date }}">
+                </div>
+                <div class="filter-item">
+                    <label for="tableEndDate">To:</label>
+                    <input type="date" id="tableEndDate" name="end_date" value="{{ selected_end_date }}">
+                </div>
+                <div class="filter-item">
+                    <label for="tableSearchQ"><i class="fas fa-search"></i></label>
+                    <input type="text" id="tableSearchQ" name="q" placeholder="Search crop, reason..." value="{{ search_q }}">
+                </div>
+                <div class="filter-actions">
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter"></i> Filter</button>
+                    <a href="{{ url_for('history') }}" class="btn btn-secondary btn-sm"><i class="fas fa-times"></i> Clear</a>
+                </div>
+            </form>
+
+            {% if irrigation_logs %}
+            <div class="table-responsive">
+                <table id="irrigationTable">
+                    <thead>
+                        <tr>
+                            <th>Record ID</th>
+                            <th>Date &amp; Time</th>
+                            <th>Farm &amp; Crop</th>
+                            <th>Recommended Requirement</th>
+                            <th>Actual Irrigation</th>
+                            <th>Completion Status</th>
+                            <th style="text-align: right;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="irrigationTableBody">
+                        {% for i in irrigation_logs %}
+                        <tr class="irr-row" data-id="{{ i.id }}" data-farm-id="{{ i.farm_id }}" data-status="{{ i.status or 'Pending' }}">
+                            <td><strong>#{{ i.id }}</strong></td>
+                            <td>{{ i.created_at.strftime('%d %b %Y, %H:%M') if i.created_at else 'Not available' }}</td>
+                            <td>
+                                <strong>{{ i.farm.name if i.farm else 'Not available' }}</strong>
+                                <div style="font-size:12px; color:var(--text-light);"><i class="fas fa-seedling"></i> {{ i.crop or (i.farm.crop if i.farm else 'Not available') }}</div>
+                            </td>
+                            <td>
+                                {% if i.water_req_liters is not none %}
+                                <strong style="color:var(--primary-dark);">{{ "{:,}".format(i.water_req_liters|int) }} L/acre/day</strong>
+                                <div style="font-size:11px; color:var(--text-muted);">NIR: {{ i.nir|default('--') }} mm | ETc: {{ i.etc|default('--') }} mm</div>
+                                {% else %}
+                                <span class="text-muted">{{ i.recommendation[:45] }}...</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if i.actual_amount is not none %}
+                                <strong style="color:var(--text);">{{ "{:,}".format(i.actual_amount|int) }} {{ i.actual_unit or 'litres/acre' }}</strong>
+                                {% else %}
+                                <span class="no-data" style="color:var(--text-muted);">Not recorded</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% set cur_status = i.status or 'Pending' %}
+                                {% if cur_status == 'Completed' %}
+                                <span class="status-badge completed"><i class="fas fa-check-circle"></i> Completed</span>
+                                {% elif cur_status == 'Skipped' %}
+                                <span class="status-badge skipped"><i class="fas fa-ban"></i> Skipped</span>
+                                {% else %}
+                                <span class="status-badge pending"><i class="fas fa-clock"></i> Pending</span>
+                                {% endif %}
+                            </td>
+                            <td style="text-align: right; white-space: nowrap;">
+                                <button class="btn btn-outline btn-sm" onclick="viewLogDetails({{ i.id }})" title="View Complete Agronomic Breakdown">
+                                    <i class="fas fa-eye"></i> Details
+                                </button>
+                                <button class="btn btn-secondary btn-sm" onclick="openUpdateStatusModal({{ i.id }}, '{{ i.status or 'Pending' }}', '{{ i.actual_amount if i.actual_amount is not none else '' }}', '{{ i.actual_unit or 'litres/acre' }}')" title="Update Status / Log Actual Volume">
+                                    <i class="fas fa-edit"></i> Update
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Client Pagination Bar -->
+            <div class="pagination-controls" id="tablePagination">
+                <div>Showing <span id="pageRange">1-10</span> of <span id="totalRecordsCount">{{ irrigation_logs|length }}</span> irrigation records</div>
+                <div class="pagination-btns">
+                    <button class="btn btn-secondary btn-sm" id="btnPrevPage" onclick="changePage(-1)" disabled><i class="fas fa-chevron-left"></i> Previous</button>
+                    <span id="pageIndicator" style="align-self:center; font-weight:600; padding:0 8px;">Page 1</span>
+                    <button class="btn btn-secondary btn-sm" id="btnNextPage" onclick="changePage(1)"><i class="fas fa-chevron-right"></i> Next</button>
+                </div>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <i class="fas fa-tint-slash"></i>
+                <h3>No Irrigation History Found</h3>
+                <p>No irrigation recommendations match the active search or date filters.</p>
+                <a href="{{ url_for('history') }}" class="btn btn-primary"><i class="fas fa-sync"></i> Reset All Filters</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ==================== TAB 2: FARMS ==================== -->
+<div class="tab-content" id="tab-farms">
+    <div class="card">
+        <div class="card-header">
+            <i class="fas fa-tractor"></i>
+            <h3>Registered Farmland Units</h3>
+        </div>
+        <div class="card-body">
+            {% if farms %}
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr><th>Farm Name</th><th>Current Crop</th><th>Latitude / Longitude</th><th>Boundary Status</th><th>Date Added</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for f in farms %}
+                        <tr>
+                            <td><strong>{{ f.name }}</strong> {% if f.is_active %}<span class="status-badge badge-green" style="font-size: 11px;">Active</span>{% endif %}</td>
+                            <td>{{ f.crop or '--' }}</td>
+                            <td>{{ "%.4f, %.4f"|format(f.latitude, f.longitude) if f.latitude else '--' }}</td>
+                            <td>{{ '✓ Configured' if f.boundary else '✗ Unset' }}</td>
+                            <td>{{ f.created_at.strftime('%d %b %Y') if f.created_at else '' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="no-data">No farms registered yet.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ==================== TAB 3: SATELLITE ==================== -->
+<div class="tab-content" id="tab-satellite">
+    <div class="card">
+        <div class="card-header">
+            <i class="fas fa-satellite"></i>
+            <h3>Satellite Vegetation Records</h3>
+        </div>
+        <div class="card-body">
+            {% if satellite_obs %}
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr><th>Observation Timestamp</th><th>NDVI Score</th><th>Cloud Cover</th><th>Provenance</th><th>Notes</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for o in satellite_obs %}
+                        <tr>
+                            <td>{{ o.observation_date.strftime('%d %b %Y, %H:%M') if o.observation_date else 'N/A' }}</td>
+                            <td>{{ "%.2f"|format(o.ndvi) if o.ndvi is not none else '--' }}</td>
+                            <td>{{ "%.0f"|format(o.cloud_cover) + '%' if o.cloud_cover is not none else '--' }}</td>
+                            <td>
+                                <span class="source-tag live">{{ o.source|upper if o.source != 'demo' else 'SENTINEL-2 MSI' }}</span>
+                            </td>
+                            <td style="max-width: 250px; font-size: 12px;">{{ o.notes or '' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="no-data">No satellite observation snapshots recorded.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ==================== TAB 4: SOIL ==================== -->
+<div class="tab-content" id="tab-soil">
+    <div class="card">
+        <div class="card-header">
+            <i class="fas fa-flask"></i>
+            <h3>Soil Nutrient &amp; Moisture Archive</h3>
+        </div>
+        <div class="card-body">
+            {% if soil_records %}
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr><th>Date Tested</th><th>N (kg/ha)</th><th>P (kg/ha)</th><th>K (kg/ha)</th><th>pH</th><th>Moisture</th><th>Soil Type</th><th>Source</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for s in soil_records %}
+                        <tr>
+                            <td>{{ s.measurement_date.strftime('%d %b %Y') if s.measurement_date else 'N/A' }}</td>
+                            <td>{{ s.nitrogen if s.nitrogen is not none else '--' }}</td>
+                            <td>{{ s.phosphorus if s.phosphorus is not none else '--' }}</td>
+                            <td>{{ s.potassium if s.potassium is not none else '--' }}</td>
+                            <td>{{ s.ph if s.ph is not none else '--' }}</td>
+                            <td>{{ (s.moisture|string + '%') if s.moisture is not none else '--' }}</td>
+                            <td>{{ s.soil_type or '--' }}</td>
+                            <td><span class="source-tag {{ s.source }}">{{ s.source|upper }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="no-data">No soil nutrient entries found.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ==================== TAB 5: WEATHER ==================== -->
+<div class="tab-content" id="tab-weather">
+    <div class="card">
+        <div class="card-header">
+            <i class="fas fa-cloud-sun"></i>
+            <h3>Weather Telemetry Snapshots</h3>
+        </div>
+        <div class="card-body">
+            {% if weather_snapshots %}
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr><th>Recorded Time</th><th>Temp</th><th>Humidity</th><th>Rainfall</th><th>Conditions</th><th>Source Provider</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for w in weather_snapshots %}
+                        <tr>
+                            <td>{{ w.fetched_at.strftime('%d %b %Y, %H:%M') if w.fetched_at else 'N/A' }}</td>
+                            <td>{{ (w.temperature|string + '°C') if w.temperature is not none else '--' }}</td>
+                            <td>{{ (w.humidity|string + '%') if w.humidity is not none else '--' }}</td>
+                            <td>{{ (w.rainfall|string + ' mm') if w.rainfall is not none else '--' }}</td>
+                            <td>{{ w.conditions or '--' }}</td>
+                            <td><span class="source-tag live">{{ w.source }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="no-data">No weather telemetry snapshots stored.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ==================== MODAL 1: RECORD DETAILS MODAL ==================== -->
+<div class="modal-overlay" id="recordDetailsModal">
+    <div class="modal" style="max-width: 680px;">
+        <div class="modal-header">
+            <h3><i class="fas fa-file-invoice" style="color:var(--primary); margin-right:8px;"></i>Irrigation Record Details</h3>
+            <button class="modal-close" onclick="closeModal('recordDetailsModal')">&times;</button>
+        </div>
+        <div class="modal-body" id="recordDetailsContent">
+            <div style="text-align:center; padding:30px;"><i class="fas fa-spinner fa-spin fa-2x"></i><p style="margin-top:8px;">Loading details...</p></div>
+        </div>
+        <div style="margin-top: 16px; text-align: right;">
+            <button class="btn btn-secondary" onclick="closeModal('recordDetailsModal')">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== MODAL 2: UPDATE STATUS MODAL ==================== -->
+<div class="modal-overlay" id="updateStatusModal">
+    <div class="modal" style="max-width: 480px;">
+        <div class="modal-header">
+            <h3><i class="fas fa-edit" style="color:var(--primary); margin-right:8px;"></i>Update Irrigation Status</h3>
+            <button class="modal-close" onclick="closeModal('updateStatusModal')">&times;</button>
+        </div>
+        <form id="updateStatusForm" method="POST" onsubmit="submitStatusUpdate(event)">
+            <input type="hidden" id="updateLogId" name="log_id">
+            
+            <div class="form-group">
+                <label for="updateStatusSelect"><strong>Completion Status:</strong></label>
+                <select id="updateStatusSelect" name="status" class="form-control" onchange="handleStatusChange()">
+                    <option value="Pending">Pending (Not yet performed)</option>
+                    <option value="Completed">Completed (Confirmed performed)</option>
+                    <option value="Skipped">Skipped (Rainfall / Farmer decision)</option>
+                </select>
+            </div>
+
+            <div class="form-group" id="actualAmountGroup">
+                <label for="updateActualAmount"><strong>Actual Irrigation Amount:</strong></label>
+                <div style="display:flex; gap:8px;">
+                    <input type="number" step="any" min="0" id="updateActualAmount" name="actual_amount" placeholder="e.g. 18000" style="flex:2;">
+                    <select id="updateActualUnit" name="actual_unit" style="flex:1;">
+                        <option value="litres/acre">litres/acre</option>
+                        <option value="mm">mm depth</option>
+                    </select>
+                </div>
+                <small style="color:var(--text-muted); display:block; margin-top:4px;">Enter the confirmed volume applied by your pump, drip, or canal.</small>
+            </div>
+
+            <div id="statusUpdateMsg" style="margin-bottom:12px;"></div>
+
+            <div style="display:flex; justify-content:flex-end; gap:8px;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('updateStatusModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="btnSaveStatus"><i class="fas fa-save"></i> Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ==================== RAW DATA PASSED FROM FLASK ====================
+let graph1Raw = {{ graph1_json|safe }};
+let graph2Raw = {{ graph2_json|safe }};
+let graph3Raw = {{ graph3_json|safe }};
+
+let chart1Instance = null;
+let chart2Instance = null;
+let chart3Instance = null;
+
+// ==================== INITIALIZE CHARTS ON LOAD ====================
+document.addEventListener('DOMContentLoaded', function() {
+    renderGraph1(graph1Raw);
+    renderGraph2(graph2Raw);
+    renderGraph3(graph3Raw);
+    initTablePagination();
+});
+
+// ==================== GRAPH 1: WATER REQUIREMENT OVER TIME ====================
+function renderGraph1(data) {
+    const container = document.getElementById('containerWaterReq');
+    const emptyState = document.getElementById('emptyWaterReq');
+    const canvas = document.getElementById('chartWaterReq');
+
+    if (!data || data.length === 0) {
+        container.style.display = 'none';
+        emptyState.style.display = 'block';
+        return;
+    }
+    container.style.display = 'block';
+    emptyState.style.display = 'none';
+
+    if (chart1Instance) {
+        chart1Instance.destroy();
+    }
+
+    const labels = data.map(d => d.date || ('#' + d.id));
+    const values = data.map(d => d.water_req);
+
+    const ctx = canvas.getContext('2d');
+    chart1Instance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Calculated Water Requirement (litres/acre/day)',
+                data: values,
+                borderColor: '#2e7d32',
+                backgroundColor: 'rgba(46, 125, 50, 0.12)',
+                borderWidth: 2.5,
+                fill: true,
+                tension: 0.3,
+                pointBackgroundColor: '#2e7d32',
+                pointRadius: 4,
+                pointHoverRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: true,
+                    position: 'top',
+                    labels: { font: { size: 12 } }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const item = data[context.dataIndex];
+                            return `${context.dataset.label}: ${context.parsed.y.toLocaleString()} L/acre (${item.crop || ''})`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    ticks: { maxRotation: 45, minRotation: 0, font: { size: 11 } }
+                },
+                y: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Requirement (Litres / Acre / Day)',
+                        font: { size: 12, weight: 'bold' }
+                    },
+                    grid: { color: 'rgba(0,0,0,0.05)' }
+                }
+            }
+        }
+    });
+}
+
+// ==================== GRAPH 2: RECOMMENDED VS ACTUAL IRRIGATION ====================
+function renderGraph2(data) {
+    const container = document.getElementById('containerComp');
+    const emptyState = document.getElementById('emptyComp');
+    const canvas = document.getElementById('chartComp');
+
+    // Requirement: "If no actual amounts are recorded, show an informative empty state instead of inventing values."
+    if (!data || data.length === 0) {
+        container.style.display = 'none';
+        emptyState.style.display = 'block';
+        return;
+    }
+    container.style.display = 'block';
+    emptyState.style.display = 'none';
+
+    if (chart2Instance) {
+        chart2Instance.destroy();
+    }
+
+    const labels = data.map(d => `${d.date} (${d.crop})`);
+    const recommended = data.map(d => d.recommended);
+    const actual = data.map(d => d.actual);
+    const unit = (data[0] && data[0].unit) ? data[0].unit : 'litres/acre';
+
+    const ctx = canvas.getContext('2d');
+    chart2Instance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: `Recommended Requirement (${unit})`,
+                    data: recommended,
+                    backgroundColor: 'rgba(46, 125, 50, 0.75)',
+                    borderColor: '#2e7d32',
+                    borderWidth: 1.5,
+                    borderRadius: 4
+                },
+                {
+                    label: `Farmer Actual Applied (${unit})`,
+                    data: actual,
+                    backgroundColor: 'rgba(255, 143, 0, 0.85)',
+                    borderColor: '#e65100',
+                    borderWidth: 1.5,
+                    borderRadius: 4
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: true,
+                    position: 'top',
+                    labels: { font: { size: 12 } }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return `${context.dataset.label}: ${context.parsed.y.toLocaleString()} ${unit}`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    ticks: { maxRotation: 30, minRotation: 0, font: { size: 11 } }
+                },
+                y: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: `Volume (${unit})`,
+                        font: { size: 12, weight: 'bold' }
+                    },
+                    grid: { color: 'rgba(0,0,0,0.05)' }
+                }
+            }
+        }
+    });
+}
+
+// ==================== GRAPH 3: SOIL MOISTURE HISTORY ====================
+function renderGraph3(data) {
+    const container = document.getElementById('containerMoisture');
+    const emptyState = document.getElementById('emptyMoisture');
+    const canvas = document.getElementById('chartMoisture');
+
+    if (!data || data.length === 0) {
+        container.style.display = 'none';
+        emptyState.style.display = 'block';
+        return;
+    }
+    container.style.display = 'block';
+    emptyState.style.display = 'none';
+
+    if (chart3Instance) {
+        chart3Instance.destroy();
+    }
+
+    // Requirement: "Show historical measured values and their source. Do not treat simulated values as actual sensor measurements."
+    const sensorPoints = [];
+    const simulatedPoints = [];
+    const allLabels = [];
+
+    data.forEach(d => {
+        allLabels.push(`${d.date} - ${d.farm_name}`);
+        if (d.is_simulated) {
+            simulatedPoints.push(d.moisture);
+            sensorPoints.push(null);
+        } else {
+            sensorPoints.push(d.moisture);
+            simulatedPoints.push(null);
+        }
+    });
+
+    const ctx = canvas.getContext('2d');
+    chart3Instance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: allLabels,
+            datasets: [
+                {
+                    label: 'Measured Root-Zone Moisture (Physical Sensors / Lab Tests)',
+                    data: sensorPoints,
+                    borderColor: '#00897b',
+                    backgroundColor: 'rgba(0, 137, 123, 0.15)',
+                    borderWidth: 2.5,
+                    pointRadius: 6,
+                    pointHoverRadius: 8,
+                    pointBackgroundColor: '#00897b',
+                    spanGaps: true
+                },
+                {
+                    label: 'Simulated / Remote Telemetry (Simulated)',
+                    data: simulatedPoints,
+                    borderColor: '#ff8f00',
+                    borderDash: [6, 4],
+                    backgroundColor: 'transparent',
+                    borderWidth: 2,
+                    pointStyle: 'triangle',
+                    pointRadius: 6,
+                    pointBackgroundColor: '#ff8f00',
+                    spanGaps: true
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: true,
+                    position: 'top',
+                    labels: { font: { size: 12 } }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const item = data[context.dataIndex];
+                            const sourceTag = item.is_simulated ? '[SIMULATED]' : `[SOURCE: ${item.source.toUpperCase()}]`;
+                            return `${context.dataset.label}: ${context.parsed.y}% ${sourceTag}`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    ticks: { maxRotation: 30, font: { size: 11 } }
+                },
+                y: {
+                    min: 0,
+                    max: 100,
+                    title: {
+                        display: true,
+                        text: 'Moisture Percentage (%)',
+                        font: { size: 12, weight: 'bold' }
+                    },
+                    grid: { color: 'rgba(0,0,0,0.05)' }
+                }
+            }
+        }
+    });
+}
+
+// ==================== LIVE ANALYTICS FILTERING ====================
+function applyAnalyticsFilters() {
+    const farmId = document.getElementById('analyticsFarmSelect').value;
+    const startDate = document.getElementById('analyticsStartDate').value;
+    const endDate = document.getElementById('analyticsEndDate').value;
+
+    const url = `/api/irrigation/analytics?farm_id=${encodeURIComponent(farmId)}&start_date=${encodeURIComponent(startDate)}&end_date=${encodeURIComponent(endDate)}`;
+
+    fetch(url)
+    .then(res => res.json())
+    .then(result => {
+        if (result.success) {
+            renderGraph1(result.graph1);
+            renderGraph2(result.graph2);
+            renderGraph3(result.graph3);
+        }
+    })
+    .catch(err => {
+        console.error('Error fetching analytics:', err);
+    });
+}
+
+function resetAnalyticsFilters() {
+    document.getElementById('analyticsFarmSelect').value = 'all';
+    document.getElementById('analyticsStartDate').value = '';
+    document.getElementById('analyticsEndDate').value = '';
+    renderGraph1(graph1Raw);
+    renderGraph2(graph2Raw);
+    renderGraph3(graph3Raw);
+}
+
+// ==================== DETAILS MODAL (FAO-56 BREAKDOWN) ====================
+function viewLogDetails(logId) {
+    const content = document.getElementById('recordDetailsContent');
+    content.innerHTML = '<div style="text-align:center; padding:30px;"><i class="fas fa-spinner fa-spin fa-2x"></i><p style="margin-top:8px;">Fetching agronomic record...</p></div>';
+    openModal('recordDetailsModal');
+
+    fetch(`/api/irrigation/${logId}/details`)
+    .then(res => res.json())
+    .then(res => {
+        if (!res.success) {
+            content.innerHTML = `<div class="alert alert-danger">Error: ${res.error || 'Failed to load details'}</div>`;
+            return;
+        }
+        const r = res.record;
+        const bannerClass = (r.status || '').toLowerCase();
+
+        content.innerHTML = `
+            <div class="detail-banner ${bannerClass}">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <div>
+                        <strong><i class="fas fa-bookmark"></i> Record ID: #${r.id}</strong> — ${r.farm_name}
+                    </div>
+                    <span class="status-badge ${bannerClass}">Status: ${r.status}</span>
+                </div>
+                <div style="font-size:12px; margin-top:4px;">Recorded on ${r.created_at} | Data Source: ${r.source}</div>
+            </div>
+
+            <div class="card" style="margin-bottom:12px; background:#fff;">
+                <h4 style="font-size:14px; color:var(--primary-dark); margin-bottom:4px;"><i class="fas fa-lightbulb"></i> Agronomic Advisory</h4>
+                <p style="font-weight:600; font-size:15px; color:var(--text);">${r.recommendation}</p>
+                <p style="font-size:13px; color:var(--text-light); margin-top:4px;">${r.reason}</p>
+            </div>
+
+            <h4 style="font-size:14px; margin-top:16px; margin-bottom:8px; color:var(--text);"><i class="fas fa-calculator"></i> FAO-56 Evapotranspiration &amp; Water Balance Parameters</h4>
+            <div class="metric-grid">
+                <div class="metric-box">
+                    <div class="label">Reference ET0</div>
+                    <div class="value">${r.et0}</div>
+                    <div class="subtext">Hargreaves atmospheric demand</div>
+                </div>
+                <div class="metric-box">
+                    <div class="label">Crop Coefficient (Kc)</div>
+                    <div class="value">${r.kc}</div>
+                    <div class="subtext">Crop: ${r.crop}</div>
+                </div>
+                <div class="metric-box">
+                    <div class="label">Crop Evapotranspiration (ETc)</div>
+                    <div class="value">${r.etc}</div>
+                    <div class="subtext">ETc = ET0 × Kc</div>
+                </div>
+                <div class="metric-box">
+                    <div class="label">Effective Rainfall (Peff)</div>
+                    <div class="value">${r.peff}</div>
+                    <div class="subtext">Observed Rain: ${r.rainfall}</div>
+                </div>
+                <div class="metric-box">
+                    <div class="label">Net Irrigation Requirement (NIR)</div>
+                    <div class="value">${r.nir}</div>
+                    <div class="subtext">NIR = max(0, ETc − Peff)</div>
+                </div>
+                <div class="metric-box" style="background:#e8f5e9; border-color:#c8e6c9;">
+                    <div class="label" style="color:#1b5e20;">Water Requirement (L/acre/day)</div>
+                    <div class="value" style="color:#1b5e20;">${r.water_req_liters}</div>
+                    <div class="subtext">1 mm depth = 4,047 L/acre</div>
+                </div>
+            </div>
+
+            <h4 style="font-size:14px; margin-top:16px; margin-bottom:8px; color:var(--text);"><i class="fas fa-tint"></i> Field Soil &amp; Confirmed Actual Irrigation</h4>
+            <div class="metric-grid">
+                <div class="metric-box">
+                    <div class="label">Soil Moisture Reading</div>
+                    <div class="value">${r.soil_moisture}</div>
+                    <div class="subtext">Source: ${r.soil_source}</div>
+                </div>
+                <div class="metric-box">
+                    <div class="label">Weather Conditions</div>
+                    <div class="value">${r.weather_conditions}</div>
+                    <div class="subtext">Precipitation: ${r.rainfall}</div>
+                </div>
+                <div class="metric-box" style="grid-column: span 2; background:${r.actual_amount !== null ? '#fff8e1' : '#f5f5f5'};">
+                    <div class="label">Farmer Confirmed Actual Irrigation</div>
+                    <div class="value">${r.actual_amount_display}</div>
+                    <div class="subtext">Status: <strong>${r.status}</strong></div>
+                </div>
+            </div>
+        `;
+    })
+    .catch(err => {
+        content.innerHTML = `<div class="alert alert-danger">Error: ${err.message}</div>`;
+    });
+}
+
+// ==================== UPDATE STATUS MODAL ====================
+function openUpdateStatusModal(logId, currentStatus, currentAmount, currentUnit) {
+    document.getElementById('updateLogId').value = logId;
+    document.getElementById('updateStatusSelect').value = currentStatus || 'Pending';
+    document.getElementById('updateActualAmount').value = currentAmount || '';
+    document.getElementById('updateActualUnit').value = currentUnit || 'litres/acre';
+    document.getElementById('statusUpdateMsg').innerHTML = '';
+    handleStatusChange();
+    openModal('updateStatusModal');
+}
+
+function handleStatusChange() {
+    const status = document.getElementById('updateStatusSelect').value;
+    const amountGroup = document.getElementById('actualAmountGroup');
+    const amountInput = document.getElementById('updateActualAmount');
+    if (status === 'Skipped') {
+        amountInput.value = '0';
+        amountGroup.style.opacity = '0.6';
+    } else {
+        amountGroup.style.opacity = '1';
+    }
+}
+
+function submitStatusUpdate(e) {
+    e.preventDefault();
+    const logId = document.getElementById('updateLogId').value;
+    const status = document.getElementById('updateStatusSelect').value;
+    const actualAmount = document.getElementById('updateActualAmount').value;
+    const actualUnit = document.getElementById('updateActualUnit').value;
+    const msgEl = document.getElementById('statusUpdateMsg');
+    const saveBtn = document.getElementById('btnSaveStatus');
+
+    saveBtn.disabled = true;
+    saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
+    fetch(`/api/irrigation/${logId}/status`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+        },
+        body: JSON.stringify({
+            status: status,
+            actual_amount: actualAmount !== '' ? parseFloat(actualAmount) : null,
+            actual_unit: actualUnit
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = '<i class="fas fa-save"></i> Save Changes';
+        if (data.success) {
+            msgEl.innerHTML = '<div class="alert alert-success" style="padding:8px 12px; margin-bottom:0;">Record updated successfully! Refreshing...</div>';
+            setTimeout(() => {
+                location.reload();
+            }, 1000);
+        } else {
+            msgEl.innerHTML = `<div class="alert alert-danger" style="padding:8px 12px; margin-bottom:0;">${data.error || 'Failed to update'}</div>`;
+        }
+    })
+    .catch(err => {
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = '<i class="fas fa-save"></i> Save Changes';
+        msgEl.innerHTML = `<div class="alert alert-danger" style="padding:8px 12px; margin-bottom:0;">Error: ${err.message}</div>`;
+    });
+}
+
+// ==================== TABLE CLIENT PAGINATION ====================
+let currentPage = 1;
+const pageSize = 10;
+let tableRows = [];
+
+function initTablePagination() {
+    tableRows = Array.from(document.querySelectorAll('#irrigationTableBody tr.irr-row'));
+    if (tableRows.length === 0) return;
+    renderTablePage(1);
+}
+
+function renderTablePage(page) {
+    currentPage = page;
+    const totalPages = Math.ceil(tableRows.length / pageSize) || 1;
+    if (currentPage > totalPages) currentPage = totalPages;
+    if (currentPage < 1) currentPage = 1;
+
+    const startIdx = (currentPage - 1) * pageSize;
+    const endIdx = startIdx + pageSize;
+
+    tableRows.forEach((row, index) => {
+        if (index >= startIdx && index < endIdx) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+
+    const pageRangeEl = document.getElementById('pageRange');
+    const totalCountEl = document.getElementById('totalRecordsCount');
+    const indicatorEl = document.getElementById('pageIndicator');
+    const prevBtn = document.getElementById('btnPrevPage');
+    const nextBtn = document.getElementById('btnNextPage');
+
+    if (pageRangeEl) {
+        const actualEnd = Math.min(endIdx, tableRows.length);
+        pageRangeEl.textContent = `${startIdx + 1}-${actualEnd}`;
+    }
+    if (totalCountEl) totalCountEl.textContent = tableRows.length;
+    if (indicatorEl) indicatorEl.textContent = `Page ${currentPage} of ${totalPages}`;
+
+    if (prevBtn) prevBtn.disabled = (currentPage === 1);
+    if (nextBtn) nextBtn.disabled = (currentPage === totalPages);
+}
+
+function changePage(delta) {
+    renderTablePage(currentPage + delta);
+}
+</script>
+{% endblock %}

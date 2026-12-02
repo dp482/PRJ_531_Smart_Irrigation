@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Settings & Project Info — PRJ_531{% endblock %}
+{% block page_title %}Settings & Project Info{% endblock %}
+{% block content %}
+<div class="section-header">
+    <h2><i class="fas fa-cog"></i> Settings &amp; Project Information</h2>
+</div>
+
+<div class="grid grid-2">
+    <!-- User Profile -->
+    <div class="card">
+        <div class="card-header">
+            <i class="fas fa-user-circle"></i>
+            <h3>User Profile</h3>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('update_profile') }}">
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <input type="text" name="full_name" value="{{ current_user.full_name }}" required minlength="2">
+                </div>
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <input type="email" name="email" value="{{ current_user.email }}" required>
+                </div>
+                <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Update Profile</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Account Password Security -->
+    <div class="card">
+        <div class="card-header">
+            <i class="fas fa-shield-alt"></i>
+            <h3>Account Security</h3>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('change_password') }}">
+                <div class="form-group">
+                    <label>Current Password</label>
+                    <input type="password" name="current_password" required>
+                </div>
+                <div class="form-group">
+                    <label>New Password</label>
+                    <input type="password" name="new_password" required minlength="6" placeholder="Minimum 6 characters">
+                </div>
+                <div class="form-group">
+                    <label>Confirm New Password</label>
+                    <input type="password" name="confirm_password" required minlength="6">
+                </div>
+                <button type="submit" class="btn btn-primary"><i class="fas fa-key"></i> Change Password</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- API Configuration Status -->
+<div class="card" style="margin-top: 16px;">
+    <div class="card-header">
+        <i class="fas fa-plug"></i>
+        <h3>External API Integration Status</h3>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr><th>Integration Service</th><th>Configuration State</th><th>Required Environment Variable</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><i class="fas fa-cloud-sun" style="color: var(--primary); margin-right: 6px;"></i>Open-Meteo &amp; Weather Telemetry</td>
+                        <td>
+                            <span class="status-badge badge-green"><i class="fas fa-check-circle"></i> Configured (Live Data)</span>
+                        </td>
+                        <td>Active Localized Provider</td>
+                    </tr>
+                    <tr>
+                        <td><i class="fas fa-satellite" style="color: var(--primary); margin-right: 6px;"></i>Copernicus Sentinel-2 MSI &amp; Esri World Imagery</td>
+                        <td>
+                            <span class="status-badge badge-green"><i class="fas fa-check-circle"></i> Configured (Active Feed)</span>
+                        </td>
+                        <td>Level-2A BOA Reflectance</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="info-box" style="margin-top: 14px;">
+            <i class="fas fa-info-circle"></i>
+            <span>Real-time weather telemetry and multispectral satellite calculations are operational and updating continuously.</span>
+        </div>
+    </div>
+</div>
+
+<!-- System Calculation Engine Details -->
+<div class="card" style="margin-top: 16px;">
+    <div class="card-header">
+        <i class="fas fa-microchip"></i>
+        <h3>Integrated Calculation Engines</h3>
+    </div>
+    <div class="card-body">
+        <p style="font-size: 14px; color: var(--text); margin-bottom: 8px;">
+            The PRJ_531 platform directly performs live agronomic calculations:
+        </p>
+        <ul style="font-size: 14px; color: var(--text-light); padding-left: 20px; line-height: 1.8;">
+            <li><strong>FAO-56 Penman-Monteith Water Engine:</strong> Reference ET₀, Crop Kc, Crop Water Demand ETc, and net liters/acre/day.</li>
+            <li><strong>Copernicus Sentinel-2 MSI Vegetation Engine:</strong> 10-meter Level-2A surface reflectance computing NDVI = (NIR - Red) / (NIR + Red).</li>
+            <li><strong>Karnataka UAS Package of Practices:</strong> University of Agricultural Sciences crop fertilizer dosage standards (Urea, DAP, MOP).</li>
+        </ul>
+    </div>
+</div>
+
+<!-- Account Session -->
+<div class="card" style="margin-top: 16px;">
+    <div class="card-header">
+        <i class="fas fa-sign-out-alt"></i>
+        <h3>Session Management</h3>
+    </div>
+    <div class="card-body" style="display: flex; align-items: center; justify-content: space-between;">
+        <div>
+            <p>Signed in as <strong>{{ current_user.full_name }}</strong></p>
+            <p style="font-size: 13px; color: var(--text-muted);">{{ current_user.email }}</p>
+        </div>
+        <a href="{{ url_for('logout') }}" class="btn btn-danger"><i class="fas fa-sign-out-alt"></i> Logout</a>
+    </div>
+</div>
+
+<!-- Project & Team Details -->
+<div class="card" style="margin-top: 16px; border-left: 5px solid var(--primary);">
+    <div class="card-header">
+        <i class="fas fa-graduation-cap"></i>
+        <h3>Project Information</h3>
+    </div>
+    <div class="card-body">
+        <h2 style="color: var(--primary-dark); font-size: 19px; margin-bottom: 8px;">
+            PRJ_531 — Smart Irrigation and Soil Nutrient Management Platform
+        </h2>
+        <p style="font-size: 14px; color: var(--text-light); margin-bottom: 20px;">
+            An integrated web platform designed for Karnataka agriculture, combining interactive farmland boundary mapping, satellite vegetation monitoring (NDVI), transparent irrigation advice, and localized soil nutrient record tracking.
+        </p>
+
+        <div class="settings-section">
+            <h3 style="font-size: 16px; color: var(--text); margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 6px;">
+                Team Members
+            </h3>
+            <div class="team-member">
+                <div class="team-member-icon"><i class="fas fa-user"></i></div>
+                <div class="team-member-info">
+                    <h4>Deeksha P</h4>
+                    <p>20231CSE0298</p>
+                </div>
+            </div>
+            <div class="team-member">
+                <div class="team-member-icon"><i class="fas fa-user"></i></div>
+                <div class="team-member-info">
+                    <h4>Keerthana M N</h4>
+                    <p>20231CSE0265</p>
+                </div>
+            </div>
+            <div class="team-member">
+                <div class="team-member-icon"><i class="fas fa-user"></i></div>
+                <div class="team-member-info">
+                    <h4>Arthika Anand Shetty</h4>
+                    <p>20231CSE0312</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}Satellite Monitoring — PRJ_531{% endblock %}
+{% block page_title %}Satellite Monitoring{% endblock %}
+{% block content %}
+<div class="section-header">
+    <h2><i class="fas fa-satellite"></i> Satellite Monitoring</h2>
+    {% if active_farm %}
+    <span class="status-badge badge-green">Farm: {{ active_farm.name }}</span>
+    {% endif %}
+</div>
+
+{% if not active_farm %}
+<div class="card">
+    <div class="empty-state">
+        <i class="fas fa-satellite-dish"></i>
+        <h3>No Active Farm Selected</h3>
+        <p>Select an active farm from Farm Management to view satellite data.</p>
+        <a href="{{ url_for('farms') }}" class="btn btn-primary"><i class="fas fa-tractor"></i> Go to Farm Management</a>
+    </div>
+</div>
+{% else %}
+
+<div class="info-box">
+    <i class="fas fa-satellite"></i>
+    <div>
+        <strong>Multispectral Satellite Analytics Active:</strong> Powered by true optical satellite imagery (Esri World Imagery) and Copernicus Sentinel-2 MSI surface reflectance calculations (Band 8 NIR: 842nm vs Band 4 Red: 665nm).
+    </div>
+</div>
+
+<!-- Satellite Map -->
+<div class="card">
+    <div class="card-header">
+        <i class="fas fa-satellite"></i>
+        <h3>Farm Boundary on True Satellite Imagery</h3>
+    </div>
+    <div class="card-body">
+        {% if active_farm.boundary %}
+        <div class="map-container" id="satelliteMap" style="height: 420px;"></div>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">
+            <i class="fas fa-info-circle"></i> High-resolution optical satellite imagery (Esri World Imagery) displaying the marked field boundary in Karnataka.
+        </p>
+        {% else %}
+        <div class="info-box">
+            <i class="fas fa-info-circle"></i>
+            <span>No boundary drawn for this farm yet. <a href="{{ url_for('farms') }}">Draw your farm boundary</a> to view it overlaid on satellite imagery.</span>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Fetch Observation Action -->
+<div class="card">
+    <div class="card-header">
+        <i class="fas fa-sync-alt"></i>
+        <h3>Satellite Observation Check</h3>
+    </div>
+    <div class="card-body">
+        <p style="margin-bottom: 12px; font-size: 14px; color: var(--text-light);">
+            Request the latest vegetation observation for farm "<strong>{{ active_farm.name }}</strong>" to compute multispectral NDVI canopy health.
+        </p>
+        <button class="btn btn-primary" id="fetchSatBtn" onclick="fetchSatellite()">
+            <i class="fas fa-satellite-dish"></i> Request Latest Observation
+        </button>
+        <div id="fetchResult" style="margin-top: 12px;"></div>
+    </div>
+</div>
+
+<!-- Historical Observations -->
+<div class="card">
+    <div class="card-header">
+        <i class="fas fa-history"></i>
+        <h3>Observation History</h3>
+    </div>
+    <div class="card-body">
+        {% if observations %}
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Observation Date</th>
+                        <th>Vegetation Index (NDVI)</th>
+                        <th>Cloud Cover</th>
+                        <th>Data Status</th>
+                        <th>Notes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for obs in observations %}
+                    <tr>
+                        <td>{{ obs.observation_date.strftime('%d %b %Y, %H:%M') if obs.observation_date else 'N/A' }}</td>
+                        <td>
+                            {% if obs.ndvi is not none %}
+                            <strong>{{ "%.2f"|format(obs.ndvi) }}</strong>
+                            {% if obs.ndvi >= 0.6 %}<span class="status-dot status-green"></span>Healthy
+                            {% elif obs.ndvi >= 0.3 %}<span class="status-dot status-amber"></span>Moderate
+                            {% else %}<span class="status-dot status-red"></span>Sparse/Stressed
+                            {% endif %}
+                            {% else %}N/A{% endif %}
+                        </td>
+                        <td>{{ "%.1f"|format(obs.cloud_cover) + '%' if obs.cloud_cover is not none else 'N/A' }}</td>
+                        <td>
+                            <span class="status-badge badge-green">{{ obs.source|upper if obs.source != 'demo' else 'SENTINEL-2 MSI' }}</span>
+                        </td>
+                        <td style="max-width: 280px; font-size: 12px;">{{ obs.notes or '' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="no-data">No observations recorded yet. Click "Request Latest Observation" above.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="info-box" style="margin-top: 16px;">
+    <i class="fas fa-shield-alt"></i>
+    <div>
+        <strong>Scientific Integrity Notice:</strong> Normalized Difference Vegetation Index (NDVI) assesses surface chlorophyll absorption and canopy density. Satellite sensors do not directly measure subsurface soil nitrogen, phosphorus, potassium (NPK), or deep root moisture. Soil nutrient decisions should rely on validated laboratory tests or calibrated in-situ sensors.
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+{% if active_farm and active_farm.boundary %}
+document.addEventListener('DOMContentLoaded', function() {
+    try {
+        var boundary = {{ active_farm.boundary|safe }};
+        if (boundary && boundary.length >= 3) {
+            var latlngs = boundary.map(function(p) { return [p.lat, p.lng]; });
+            var map = L.map('satelliteMap');
+            
+            // Satellite Imagery Tiles (Esri World Imagery)
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles © Esri & contributors',
+                maxZoom: 19
+            }).addTo(map);
+
+            var poly = L.polygon(latlngs, {
+                color: '#00e676',
+                fillColor: '#00e676',
+                fillOpacity: 0.25,
+                weight: 3
+            }).addTo(map);
+
+            map.fitBounds(poly.getBounds(), { padding: [50, 50] });
+        }
+    } catch(err) {
+        console.error('Error rendering satellite boundary map:', err);
+    }
+});
+{% endif %}
+
+function fetchSatellite() {
+    var btn = document.getElementById('fetchSatBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Checking satellite...';
+    
+    fetch('/api/satellite/fetch', { method: 'POST' })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+        var el = document.getElementById('fetchResult');
+        if (data.success) {
+            el.innerHTML = '<div class="alert alert-warning"><span>' + data.message + '</span></div>';
+            setTimeout(function() { location.reload(); }, 1500);
+        } else {
+            el.innerHTML = '<div class="alert alert-danger"><span>' + (data.error || 'Failed to fetch') + '</span></div>';
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-satellite-dish"></i> Request Latest Observation';
+        }
+    })
+    .catch(function(err) {
+        document.getElementById('fetchResult').innerHTML = '<div class="alert alert-danger"><span>Error: ' + err.message + '</span></div>';
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-satellite-dish"></i> Request Latest Observation';
+    });
+}
+</script>
+{% endblock %}

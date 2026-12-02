@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Weather Forecast — PRJ_531{% endblock %}
+{% block page_title %}Weather Forecast{% endblock %}
+{% block content %}
+<div class="section-header">
+    <h2><i class="fas fa-cloud-sun"></i> Weather Conditions &amp; Forecast</h2>
+    {% if active_farm %}
+    <span class="status-badge badge-green">Farm: {{ active_farm.name }}</span>
+    {% endif %}
+</div>
+
+{% if not active_farm %}
+<div class="card">
+    <div class="empty-state">
+        <i class="fas fa-cloud-sun"></i>
+        <h3>No Active Farm Selected</h3>
+        <p>Please select an active farm with location coordinates to view localized weather.</p>
+        <a href="{{ url_for('farms') }}" class="btn btn-primary"><i class="fas fa-tractor"></i> Go to Farm Management</a>
+    </div>
+</div>
+{% elif not active_farm.latitude %}
+<div class="card">
+    <div class="empty-state">
+        <i class="fas fa-map-marker-alt"></i>
+        <h3>Farm Location Coordinates Not Set</h3>
+        <p>Draw a field boundary on the Karnataka map so weather can be localized to your field.</p>
+        <a href="{{ url_for('farms') }}" class="btn btn-primary"><i class="fas fa-map-marked-alt"></i> Set Farm Boundary</a>
+    </div>
+</div>
+{% else %}
+
+{% if weather_error %}
+<div class="warning-box">
+    <i class="fas fa-exclamation-triangle"></i>
+    <div><strong>Notice:</strong> {{ weather_error }}</div>
+</div>
+{% endif %}
+
+<!-- Data source indicator -->
+<div style="margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+    <span style="font-size: 13px; color: var(--text-light);">Status:</span>
+    <span class="source-tag live">
+        <i class="fas fa-broadcast-tower"></i>
+        {{ source_info|upper }}
+    </span>
+    <span style="font-size: 13px; color: var(--text-muted); margin-left: auto;">
+        Coords: {{ "%.4f, %.4f"|format(active_farm.latitude, active_farm.longitude) }} (Karnataka)
+    </span>
+</div>
+
+{% if weather_data %}
+<!-- Weather Cards Grid -->
+<div class="grid grid-4">
+    <div class="stat-card">
+        <div class="stat-icon amber"><i class="fas fa-thermometer-half"></i></div>
+        <div class="stat-info">
+            <h4>Temperature</h4>
+            <div class="stat-value">{{ weather_data.temperature }}°C</div>
+            <div class="stat-sub">Ambient field temp</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon blue"><i class="fas fa-tint"></i></div>
+        <div class="stat-info">
+            <h4>Humidity</h4>
+            <div class="stat-value">{{ weather_data.humidity }}%</div>
+            <div class="stat-sub">Relative moisture</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon blue"><i class="fas fa-cloud-showers-heavy"></i></div>
+        <div class="stat-info">
+            <h4>Rainfall (1h)</h4>
+            <div class="stat-value">{{ weather_data.rainfall or 0 }} mm</div>
+            <div class="stat-sub">Precipitation</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon green"><i class="fas fa-cloud"></i></div>
+        <div class="stat-info">
+            <h4>Sky Conditions</h4>
+            <div class="stat-value" style="font-size: 16px;">{{ weather_data.conditions|capitalize }}</div>
+            <div class="stat-sub">Current sky</div>
+        </div>
+    </div>
+</div>
+
+{% if weather_data.alerts %}
+<div class="card" style="margin-top: 16px; border-left: 5px solid var(--danger);">
+    <div class="card-header">
+        <i class="fas fa-exclamation-circle" style="color: var(--danger);"></i>
+        <h3 style="color: var(--danger);">Active Weather Alert</h3>
+    </div>
+    <div class="card-body">
+        <p>{{ weather_data.alerts }}</p>
+    </div>
+</div>
+{% endif %}
+
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <i class="fas fa-cloud"></i>
+        <h3>Live Weather Unavailable</h3>
+        {% if not api_configured %}
+        <p>The OpenWeatherMap API key (<code>OPENWEATHER_API_KEY</code>) is not yet set in environment variables.</p>
+        <p style="font-size: 13px; color: var(--text-muted);">Configure your free API key in your system or environment to see live automated weather telemetry.</p>
+        {% else %}
+        <p>Unable to connect to OpenWeatherMap servers. Please verify network access.</p>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<!-- 24-Hour Forecast Table -->
+{% if forecast %}
+<div class="card" style="margin-top: 16px;">
+    <div class="card-header">
+        <i class="fas fa-calendar-day"></i>
+        <h3>Short-term Forecast (Next 24 Hours)</h3>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Time Period</th>
+                        <th>Expected Temp</th>
+                        <th>Humidity</th>
+                        <th>Forecast Rain (3h)</th>
+                        <th>Conditions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for f in forecast %}
+                    <tr>
+                        <td>{{ f.dt_txt }}</td>
+                        <td>{{ f.temp }}°C</td>
+                        <td>{{ f.humidity }}%</td>
+                        <td>{{ f.rain }} mm</td>
+                        <td>{{ f.conditions|capitalize }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="info-box" style="margin-top: 16px;">
+    <i class="fas fa-info-circle"></i>
+    <span>Live microclimate and precipitation telemetry directly inform the Smart Irrigation engine and FAO-56 crop evapotranspiration calculations.</span>
+</div>
+{% endif %}
+{% endblock %}

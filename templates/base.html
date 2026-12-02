@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}PRJ_531 — Smart Irrigation{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+    {% block head %}{% endblock %}
+</head>
+<body>
+    {% if current_user.is_authenticated %}
+    <div class="app-layout">
+        <!-- Sidebar -->
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="brand">
+                    <i class="fas fa-seedling brand-icon"></i>
+                    <div>
+                        <span class="brand-title">PRJ_531</span>
+                        <span class="brand-subtitle">Smart Irrigation</span>
+                    </div>
+                </div>
+                <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">
+                    <i class="fas fa-bars"></i>
+                </button>
+            </div>
+            <ul class="nav-list">
+                <li class="nav-item {% if request.endpoint == 'dashboard' %}active{% endif %}">
+                    <a href="{{ url_for('dashboard') }}"><i class="fas fa-home"></i><span>Home / Dashboard</span></a>
+                </li>
+                <li class="nav-item {% if request.endpoint == 'farms' %}active{% endif %}">
+                    <a href="{{ url_for('farms') }}"><i class="fas fa-tractor"></i><span>Farm Management</span></a>
+                </li>
+                <li class="nav-item {% if request.endpoint == 'satellite' %}active{% endif %}">
+                    <a href="{{ url_for('satellite') }}"><i class="fas fa-satellite"></i><span>Satellite Monitoring</span></a>
+                </li>
+                <li class="nav-item {% if request.endpoint == 'irrigation' %}active{% endif %}">
+                    <a href="{{ url_for('irrigation') }}"><i class="fas fa-tint"></i><span>Smart Irrigation</span></a>
+                </li>
+                <li class="nav-item {% if request.endpoint == 'soil' %}active{% endif %}">
+                    <a href="{{ url_for('soil') }}"><i class="fas fa-flask"></i><span>Soil Nutrients</span></a>
+                </li>
+                <li class="nav-item {% if request.endpoint == 'weather' %}active{% endif %}">
+                    <a href="{{ url_for('weather') }}"><i class="fas fa-cloud-sun"></i><span>Weather Forecast</span></a>
+                </li>
+                <li class="nav-item {% if request.endpoint == 'history' %}active{% endif %}">
+                    <a href="{{ url_for('history') }}"><i class="fas fa-chart-line"></i><span>History & Analytics</span></a>
+                </li>
+                <li class="nav-item {% if request.endpoint == 'settings' %}active{% endif %}">
+                    <a href="{{ url_for('settings') }}"><i class="fas fa-cog"></i><span>Settings & Info</span></a>
+                </li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <i class="fas fa-user-circle"></i>
+                    <span>{{ current_user.full_name }}</span>
+                </div>
+                <a href="{{ url_for('logout') }}" class="logout-btn"><i class="fas fa-sign-out-alt"></i><span>Logout</span></a>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-bar">
+                <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Menu">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <h1 class="page-title">{% block page_title %}Dashboard{% endblock %}</h1>
+                <div class="top-bar-right">
+                    <span class="user-greeting">Hello, {{ current_user.full_name.split()[0] }}</span>
+                </div>
+            </header>
+
+            <!-- Flash Messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            <div class="flash-messages">
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">
+                    <span>{{ message }}</span>
+                    <button class="alert-close" onclick="this.parentElement.remove()">&times;</button>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% endwith %}
+
+            <div class="content-area">
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+    </div>
+    {% else %}
+    <div class="auth-layout">
+        <!-- Flash Messages for auth pages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-messages auth-flash">
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">
+                <span>{{ message }}</span>
+                <button class="alert-close" onclick="this.parentElement.remove()">&times;</button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+        {% block auth_content %}{% endblock %}
+    </div>
+    {% endif %}
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

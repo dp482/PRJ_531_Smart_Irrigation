@@ -1,0 +1,528 @@
+{% extends "base.html" %}
+{% block title %}Farm Management — PRJ_531{% endblock %}
+{% block page_title %}Farm Management{% endblock %}
+{% block content %}
+<div class="section-header">
+    <div>
+        <h2><i class="fas fa-tractor"></i> Your Farms &amp; District Fields</h2>
+        <p style="margin: 4px 0 0 0; font-size: 13px; color: var(--text-muted);">
+            Explore pre-configured fields across 5 well-known districts or add custom farmland.
+        </p>
+    </div>
+    <div style="display: flex; gap: 8px;">
+        <form method="POST" action="{{ url_for('reset_districts') }}" style="display: inline;">
+            <button type="submit" class="btn btn-outline" title="Reload the 5 standard district fields"><i class="fas fa-sync-alt"></i> Reset 5 Districts</button>
+        </form>
+        <button class="btn btn-primary" onclick="openModal('addFarmModal')"><i class="fas fa-plus"></i> Add Farm</button>
+    </div>
+</div>
+
+<!-- District Quick Filter Banner -->
+<div class="card" style="margin-bottom: 20px; background: linear-gradient(135deg, #f1f8e9 0%, #ffffff 100%); border-left: 4px solid var(--primary); padding: 14px 18px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <strong style="color: #2e7d32; font-size: 14px;"><i class="fas fa-map-marked-alt"></i> 5 Easily Known District Fields:</strong>
+            <span style="font-size: 13px; color: var(--text-muted); margin-left: 6px;">Filter by district field to inspect localized telemetry:</span>
+        </div>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-sm btn-outline district-btn" onclick="filterByDistrict('all', this)" style="font-weight: 600;">All Fields</button>
+            <button type="button" class="btn btn-sm btn-outline district-btn" onclick="filterByDistrict('Mandya', this)">🌾 Mandya</button>
+            <button type="button" class="btn btn-sm btn-outline district-btn" onclick="filterByDistrict('Mysuru', this)">🌽 Mysuru</button>
+            <button type="button" class="btn btn-sm btn-outline district-btn" onclick="filterByDistrict('Bengaluru', this)">🍅 Bengaluru Rural</button>
+            <button type="button" class="btn btn-sm btn-outline district-btn" onclick="filterByDistrict('Shivamogga', this)">🌴 Shivamogga</button>
+            <button type="button" class="btn btn-sm btn-outline district-btn" onclick="filterByDistrict('Dharwad', this)">☁️ Dharwad</button>
+        </div>
+    </div>
+</div>
+
+{% if farms %}
+<div class="grid grid-3">
+    {% for farm in farms %}
+    <div class="farm-card {{ 'active-farm' if farm.is_active }}">
+        <div class="farm-card-header">
+            <h3><i class="fas fa-leaf" style="color: var(--primary); margin-right: 6px;"></i>{{ farm.name }}</h3>
+            {% if farm.is_active %}
+            <span class="status-badge badge-green">Active</span>
+            {% endif %}
+        </div>
+        <div class="card-body">
+            <p><strong>Crop:</strong> {{ farm.crop or 'Not set' }}</p>
+            <p><strong>Location:</strong> {{ "%.4f, %.4f"|format(farm.latitude, farm.longitude) if farm.latitude else 'Not set' }}</p>
+            <p><strong>Boundary:</strong> {{ 'Set ✓' if farm.boundary else 'Not drawn' }}</p>
+            <p style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">Added {{ farm.created_at.strftime('%d %b %Y') if farm.created_at else '' }}</p>
+        </div>
+        <div class="farm-card-actions">
+            {% if not farm.is_active %}
+            <form method="POST" action="{{ url_for('activate_farm', farm_id=farm.id) }}" style="display:inline;">
+                <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-check"></i> Set Active</button>
+            </form>
+            {% endif %}
+            <button class="btn btn-outline btn-sm" onclick='openEditBoundary({{ farm.id }}, {{ farm.name|tojson }}, {{ farm.boundary or "[]" }})'><i class="fas fa-map-marked-alt"></i> Boundary</button>
+            <button class="btn btn-secondary btn-sm" onclick='openEditFarm({{ farm.id }}, {{ farm.name|tojson }}, {{ (farm.crop or "")|tojson }})'><i class="fas fa-edit"></i> Edit</button>
+            <form method="POST" action="{{ url_for('delete_farm', farm_id=farm.id) }}" style="display:inline;" onsubmit="return confirm('Delete farm {{ farm.name }}?')">
+                <button type="submit" class="btn btn-danger btn-sm"><i class="fas fa-trash"></i></button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <i class="fas fa-map-marked-alt"></i>
+        <h3>No Farms Yet</h3>
+        <p>Add your first farm to get started with the Smart Irrigation platform.</p>
+        <button class="btn btn-primary" onclick="openModal('addFarmModal')"><i class="fas fa-plus"></i> Add Your First Farm</button>
+    </div>
+</div>
+{% endif %}
+
+<!-- Add Farm Modal -->
+<div class="modal-overlay" id="addFarmModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3><i class="fas fa-plus-circle" style="color: var(--primary); margin-right: 8px;"></i>Add New Farm</h3>
+            <button class="modal-close" onclick="closeModal('addFarmModal')">&times;</button>
+        </div>
+        <form method="POST" action="{{ url_for('add_farm') }}">
+            <div class="form-group" style="background: #f1f8e9; padding: 10px; border-radius: 6px; border: 1px solid #c8e6c9;">
+                <label for="districtPresetSelect"><i class="fas fa-magic" style="color: var(--primary);"></i> Quick Pick: Known District Field</label>
+                <select id="districtPresetSelect" onchange="applyDistrictToNewFarm(this.value)" style="margin-top: 4px;">
+                    <option value="">-- Or choose from 5 Known District Fields --</option>
+                    <option value="mandya">🌾 Mandya District — Sugar &amp; Kaveri Basin (Sugarcane)</option>
+                    <option value="mysuru">🌽 Mysuru District — Chamundi Foothills (Ragi)</option>
+                    <option value="bengaluru">🍅 Bengaluru Rural — Devanahalli Belt (Tomato)</option>
+                    <option value="shivamogga">🌴 Shivamogga District — Malnad Plantation (Arecanut)</option>
+                    <option value="dharwad">☁️ Dharwad District — UAS Black Soil Field (Cotton)</option>
+                </select>
+                <small style="color: var(--text-muted); display: block; margin-top: 4px;">Selecting an option auto-fills name, crop, coordinates &amp; field polygon.</small>
+            </div>
+            <div class="form-group">
+                <label for="farmName">Farm Name *</label>
+                <input type="text" id="farmName" name="name" placeholder="e.g., Green Valley Farm" required>
+            </div>
+            <div class="form-group">
+                <label for="farmCrop">Crop</label>
+                <select id="farmCrop" name="crop">
+                    <option value="">Select a crop</option>
+                    <option value="Rice">Rice</option>
+                    <option value="Ragi">Ragi (Finger Millet)</option>
+                    <option value="Maize">Maize</option>
+                    <option value="Sugarcane">Sugarcane</option>
+                    <option value="Cotton">Cotton</option>
+                    <option value="Groundnut">Groundnut</option>
+                    <option value="Jowar">Jowar (Sorghum)</option>
+                    <option value="Sunflower">Sunflower</option>
+                    <option value="Coffee">Coffee</option>
+                    <option value="Arecanut">Arecanut</option>
+                    <option value="Coconut">Coconut</option>
+                    <option value="Tomato">Tomato</option>
+                    <option value="Onion">Onion</option>
+                    <option value="Potato">Potato</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            <input type="hidden" id="farmLat" name="latitude">
+            <input type="hidden" id="farmLng" name="longitude">
+            <input type="hidden" id="farmBoundary" name="boundary">
+            <div class="info-box">
+                <i class="fas fa-info-circle"></i>
+                <span id="addFarmInfo">Pick a known district field above or fill in your farm details and mark the boundary on the map.</span>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block"><i class="fas fa-save"></i> Save Farm</button>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Farm Modal -->
+<div class="modal-overlay" id="editFarmModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3><i class="fas fa-edit" style="color: var(--primary); margin-right: 8px;"></i>Edit Farm</h3>
+            <button class="modal-close" onclick="closeModal('editFarmModal')">&times;</button>
+        </div>
+        <form method="POST" id="editFarmForm" action="">
+            <div class="form-group">
+                <label for="editFarmName">Farm Name</label>
+                <input type="text" id="editFarmName" name="name" required>
+            </div>
+            <div class="form-group">
+                <label for="editFarmCrop">Crop</label>
+                <select id="editFarmCrop" name="crop">
+                    <option value="">Select a crop</option>
+                    <option value="Rice">Rice</option>
+                    <option value="Ragi">Ragi (Finger Millet)</option>
+                    <option value="Maize">Maize</option>
+                    <option value="Sugarcane">Sugarcane</option>
+                    <option value="Cotton">Cotton</option>
+                    <option value="Groundnut">Groundnut</option>
+                    <option value="Jowar">Jowar (Sorghum)</option>
+                    <option value="Sunflower">Sunflower</option>
+                    <option value="Coffee">Coffee</option>
+                    <option value="Arecanut">Arecanut</option>
+                    <option value="Coconut">Coconut</option>
+                    <option value="Tomato">Tomato</option>
+                    <option value="Onion">Onion</option>
+                    <option value="Potato">Potato</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block"><i class="fas fa-save"></i> Update Farm</button>
+        </form>
+    </div>
+</div>
+
+<!-- Boundary Editor Modal -->
+<div class="modal-overlay" id="boundaryModal">
+    <div class="modal" style="max-width: 850px;">
+        <div class="modal-header">
+            <h3><i class="fas fa-map-marked-alt" style="color: var(--primary); margin-right: 8px;"></i>Field Boundary — <span id="boundaryFarmName"></span></h3>
+            <button class="modal-close" onclick="closeBoundaryModal()">&times;</button>
+        </div>
+
+        <!-- Quick Select Known District Fields for Boundary -->
+        <div style="margin-bottom: 12px; background: #f8faf8; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
+                <span style="font-size: 13px; font-weight: 600; color: #2e7d32;">
+                    <i class="fas fa-crosshairs"></i> Load Known District Field Boundary:
+                </span>
+                <span style="font-size: 11px; color: var(--text-muted);">Click any district to instantly jump and draw field</span>
+            </div>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-sm btn-outline" onclick="loadDistrictBoundary('mandya')">🌾 Mandya (Sugarcane)</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="loadDistrictBoundary('mysuru')">🌽 Mysuru (Ragi)</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="loadDistrictBoundary('bengaluru')">🍅 Bengaluru Rural (Tomato)</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="loadDistrictBoundary('shivamogga')">🌴 Shivamogga (Arecanut)</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="loadDistrictBoundary('dharwad')">☁️ Dharwad (Cotton)</button>
+            </div>
+        </div>
+
+        <div style="margin-bottom: 8px; display: flex; gap: 8px;">
+            <input type="text" id="karnatakaSearch" placeholder="Or search specific town / village name..." style="flex: 1; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius);">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="searchLocation()"><i class="fas fa-search"></i> Search</button>
+        </div>
+
+        <div class="map-container" id="boundaryMap" style="height: 380px;"></div>
+
+        <div class="map-controls">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="undoLastPoint()"><i class="fas fa-undo"></i> Undo Last Point</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="clearBoundary()"><i class="fas fa-trash"></i> Clear Boundary</button>
+            <button type="button" class="btn btn-primary" onclick="saveBoundary()" id="saveBoundaryBtn"><i class="fas fa-save"></i> Save Farm Boundary</button>
+            <span id="pointCount" style="font-size: 13px; color: var(--text-muted); margin-left: auto; align-self: center;">0 points selected</span>
+        </div>
+
+        <div id="boundaryMessage" style="margin-top: 10px;"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let boundaryMap = null;
+let boundaryPoints = [];
+let boundaryMarkers = [];
+let boundaryPolygon = null;
+let currentBoundaryFarmId = null;
+
+const DISTRICT_PRESETS = {
+    mandya: {
+        name: "Mandya District — Sugar & Kaveri Basin Plot",
+        crop: "Sugarcane",
+        lat: 12.5245,
+        lng: 76.8987,
+        zoom: 15,
+        boundary: [
+            {"lat": 12.5220, "lng": 76.8950},
+            {"lat": 12.5280, "lng": 76.8960},
+            {"lat": 12.5270, "lng": 76.9030},
+            {"lat": 12.5210, "lng": 76.9010}
+        ]
+    },
+    mysuru: {
+        name: "Mysuru District — Chamundi Foothills Ragi & Maize Farmland",
+        crop: "Ragi",
+        lat: 12.3055,
+        lng: 76.6555,
+        zoom: 15,
+        boundary: [
+            {"lat": 12.3030, "lng": 76.6530},
+            {"lat": 12.3080, "lng": 76.6540},
+            {"lat": 12.3070, "lng": 76.6590},
+            {"lat": 12.3020, "lng": 76.6570}
+        ]
+    },
+    bengaluru: {
+        name: "Bengaluru Rural — Devanahalli Horticulture & Tomato Belt",
+        crop: "Tomato",
+        lat: 13.2450,
+        lng: 77.7120,
+        zoom: 15,
+        boundary: [
+            {"lat": 13.2420, "lng": 77.7090},
+            {"lat": 13.2480, "lng": 77.7100},
+            {"lat": 13.2470, "lng": 77.7160},
+            {"lat": 13.2410, "lng": 77.7140}
+        ]
+    },
+    shivamogga: {
+        name: "Shivamogga District — Malnad Arecanut & Paddy Plantation",
+        crop: "Arecanut",
+        lat: 13.9290,
+        lng: 75.5680,
+        zoom: 15,
+        boundary: [
+            {"lat": 13.9260, "lng": 75.5640},
+            {"lat": 13.9320, "lng": 75.5650},
+            {"lat": 13.9310, "lng": 75.5720},
+            {"lat": 13.9250, "lng": 75.5700}
+        ]
+    },
+    dharwad: {
+        name: "Dharwad District — UAS Cotton & Soybean Black Soil Field",
+        crop: "Cotton",
+        lat: 15.4580,
+        lng: 75.0070,
+        zoom: 15,
+        boundary: [
+            {"lat": 15.4550, "lng": 75.0030},
+            {"lat": 15.4610, "lng": 75.0040},
+            {"lat": 15.4600, "lng": 75.0110},
+            {"lat": 15.4540, "lng": 75.0090}
+        ]
+    }
+};
+
+function filterByDistrict(district, btn) {
+    document.querySelectorAll('.district-btn').forEach(b => {
+        b.classList.remove('btn-primary');
+        b.classList.add('btn-outline');
+    });
+    if (btn) {
+        btn.classList.remove('btn-outline');
+        btn.classList.add('btn-primary');
+    }
+
+    const cards = document.querySelectorAll('.farm-card');
+    cards.forEach(card => {
+        if (district === 'all') {
+            card.style.display = '';
+        } else {
+            const text = card.textContent || '';
+            card.style.display = text.toLowerCase().includes(district.toLowerCase()) ? '' : 'none';
+        }
+    });
+}
+
+function applyDistrictToNewFarm(key) {
+    const p = DISTRICT_PRESETS[key];
+    if (!p) return;
+    document.getElementById('farmName').value = p.name;
+    document.getElementById('farmCrop').value = p.crop;
+    document.getElementById('farmLat').value = p.lat;
+    document.getElementById('farmLng').value = p.lng;
+    document.getElementById('farmBoundary').value = JSON.stringify(p.boundary);
+    document.getElementById('addFarmInfo').innerHTML = '<strong>' + p.name + '</strong> loaded with preset coordinates and field polygon!';
+}
+
+function loadDistrictBoundary(key) {
+    const p = DISTRICT_PRESETS[key];
+    if (!p || !boundaryMap) return;
+    clearBoundary();
+    boundaryMap.setView([p.lat, p.lng], p.zoom);
+    p.boundary.forEach(function(pt) {
+        addBoundaryPoint(pt.lat, pt.lng);
+    });
+    if (boundaryPolygon) {
+        boundaryMap.fitBounds(boundaryPolygon.getBounds(), { padding: [40, 40] });
+    }
+    showBoundaryMessage('Loaded ' + p.name + ' (' + p.crop + ') boundary points. Click "Save Farm Boundary" to apply to this farm.', 'success');
+}
+
+function openEditFarm(farmId, name, crop) {
+    document.getElementById('editFarmName').value = name;
+    document.getElementById('editFarmCrop').value = crop;
+    document.getElementById('editFarmForm').action = '/farms/' + farmId + '/edit';
+    openModal('editFarmModal');
+}
+
+function openEditBoundary(farmId, farmName, existingBoundary) {
+    currentBoundaryFarmId = farmId;
+    document.getElementById('boundaryFarmName').textContent = farmName;
+    openModal('boundaryModal');
+
+    setTimeout(function() {
+        if (boundaryMap) {
+            boundaryMap.remove();
+        }
+        // Start view on field if present, or central Karnataka
+        var initialView = [13.5, 76.5];
+        var initialZoom = 7;
+        if (existingBoundary && existingBoundary.length > 0) {
+            initialView = [existingBoundary[0].lat, existingBoundary[0].lng];
+            initialZoom = 15;
+        }
+
+        boundaryMap = L.map('boundaryMap').setView(initialView, initialZoom);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 19
+        }).addTo(boundaryMap);
+
+        boundaryPoints = [];
+        boundaryMarkers = [];
+        boundaryPolygon = null;
+
+        // Load existing boundary if present
+        if (existingBoundary && Array.isArray(existingBoundary) && existingBoundary.length > 0) {
+            existingBoundary.forEach(function(pt) {
+                addBoundaryPoint(pt.lat, pt.lng);
+            });
+            if (boundaryPolygon) {
+                boundaryMap.fitBounds(boundaryPolygon.getBounds(), { padding: [30, 30] });
+            }
+        }
+
+        // Click on map to add boundary point
+        boundaryMap.on('click', function(e) {
+            var lat = e.latlng.lat;
+            var lng = e.latlng.lng;
+            addBoundaryPoint(lat, lng);
+        });
+
+        boundaryMap.invalidateSize();
+    }, 250);
+}
+
+function addBoundaryPoint(lat, lng) {
+    boundaryPoints.push({ lat: lat, lng: lng });
+
+    var marker = L.circleMarker([lat, lng], {
+        radius: 6,
+        fillColor: '#2e7d32',
+        color: '#ffffff',
+        weight: 2,
+        fillOpacity: 0.95
+    }).addTo(boundaryMap);
+
+    marker.bindTooltip('Point ' + boundaryPoints.length, { permanent: false });
+    boundaryMarkers.push(marker);
+
+    updateBoundaryPolygon();
+    updatePointCount();
+}
+
+function updateBoundaryPolygon() {
+    if (boundaryPolygon) {
+        boundaryMap.removeLayer(boundaryPolygon);
+    }
+    if (boundaryPoints.length >= 3) {
+        var latlngs = boundaryPoints.map(function(p) { return [p.lat, p.lng]; });
+        boundaryPolygon = L.polygon(latlngs, {
+            color: '#2e7d32',
+            fillColor: '#4caf50',
+            fillOpacity: 0.35,
+            weight: 3
+        }).addTo(boundaryMap);
+    }
+}
+
+function undoLastPoint() {
+    if (boundaryPoints.length === 0) return;
+    boundaryPoints.pop();
+    var marker = boundaryMarkers.pop();
+    if (marker && boundaryMap) boundaryMap.removeLayer(marker);
+    updateBoundaryPolygon();
+    updatePointCount();
+}
+
+function clearBoundary() {
+    boundaryPoints = [];
+    if (boundaryMap) {
+        boundaryMarkers.forEach(function(m) { boundaryMap.removeLayer(m); });
+        if (boundaryPolygon) {
+            boundaryMap.removeLayer(boundaryPolygon);
+            boundaryPolygon = null;
+        }
+    }
+    boundaryMarkers = [];
+    updatePointCount();
+    showBoundaryMessage('Boundary cleared. Click around field edges to start fresh.', 'info');
+}
+
+function updatePointCount() {
+    var el = document.getElementById('pointCount');
+    if (el) {
+        el.textContent = boundaryPoints.length + ' point' + (boundaryPoints.length !== 1 ? 's' : '') + ' selected';
+    }
+}
+
+function saveBoundary() {
+    if (boundaryPoints.length < 3) {
+        showBoundaryMessage('Please mark at least 3 points around the field boundary before saving.', 'danger');
+        return;
+    }
+
+    var btn = document.getElementById('saveBoundaryBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
+    fetch('/api/farms/' + currentBoundaryFarmId + '/boundary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ boundary: boundaryPoints })
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+        if (data.success) {
+            showBoundaryMessage('Farm boundary saved successfully! Refreshing...', 'success');
+            setTimeout(function() { location.reload(); }, 1200);
+        } else {
+            showBoundaryMessage(data.error || 'Failed to save boundary.', 'danger');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-save"></i> Save Farm Boundary';
+        }
+    })
+    .catch(function(err) {
+        showBoundaryMessage('Error saving boundary: ' + err.message, 'danger');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-save"></i> Save Farm Boundary';
+    });
+}
+
+function showBoundaryMessage(msg, type) {
+    var el = document.getElementById('boundaryMessage');
+    if (el) {
+        el.innerHTML = '<div class="alert alert-' + type + '"><span>' + msg + '</span></div>';
+    }
+}
+
+function closeBoundaryModal() {
+    if (boundaryMap) {
+        boundaryMap.remove();
+        boundaryMap = null;
+    }
+    closeModal('boundaryModal');
+}
+
+function searchLocation() {
+    var q = document.getElementById('karnatakaSearch').value.trim();
+    if (!q) return;
+    fetch('https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(q + ', Karnataka, India'))
+    .then(function(r) { return r.json(); })
+    .then(function(res) {
+        if (res && res.length > 0) {
+            var lat = parseFloat(res[0].lat);
+            var lon = parseFloat(res[0].lon);
+            if (boundaryMap) {
+                boundaryMap.setView([lat, lon], 13);
+            }
+        } else {
+            showBoundaryMessage('Location not found in Karnataka. Try another town/district.', 'warning');
+        }
+    })
+    .catch(function() {
+        showBoundaryMessage('Could not complete location search.', 'warning');
+    });
+}
+</script>
+{% endblock %}

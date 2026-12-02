@@ -1,0 +1,396 @@
+{% extends "base.html" %}
+{% block title %}Soil Nutrient Management — PRJ_531{% endblock %}
+{% block page_title %}Soil Nutrient Management{% endblock %}
+{% block content %}
+<div class="section-header">
+    <h2><i class="fas fa-flask"></i> Soil Nutrient Management</h2>
+    <button class="btn btn-primary" onclick="openModal('addSoilModal')"><i class="fas fa-plus"></i> Add Soil Record</button>
+</div>
+
+{% if active_farm %}
+<div class="info-box">
+    <i class="fas fa-tractor"></i>
+    <span>Active farm: <strong>{{ active_farm.name }}</strong>. Manual entry is optional and records can be linked to any of your farms.</span>
+</div>
+{% endif %}
+
+{% if records %}
+<div class="card">
+    <div class="card-header">
+        <i class="fas fa-table"></i>
+        <h3>Recorded Soil Test Results</h3>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>N (kg/ha)</th>
+                        <th>P (kg/ha)</th>
+                        <th>K (kg/ha)</th>
+                        <th>pH</th>
+                        <th>Moisture</th>
+                        <th>Soil Type</th>
+                        <th>Data Origin</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rec in records %}
+                    <tr>
+                        <td>{{ rec.measurement_date.strftime('%d %b %Y') if rec.measurement_date else 'N/A' }}</td>
+                        <td>{{ rec.nitrogen if rec.nitrogen is not none else '--' }}</td>
+                        <td>{{ rec.phosphorus if rec.phosphorus is not none else '--' }}</td>
+                        <td>{{ rec.potassium if rec.potassium is not none else '--' }}</td>
+                        <td>{{ rec.ph if rec.ph is not none else '--' }}</td>
+                        <td>{{ (rec.moisture|string + '%') if rec.moisture is not none else '--' }}</td>
+                        <td>{{ rec.soil_type or '--' }}</td>
+                        <td>
+                            <span class="source-tag {{ rec.source }}">{{ rec.source|upper }}</span>
+                        </td>
+                        <td>
+                            <button class="btn btn-secondary btn-sm" onclick="openEditSoil({{ rec.id }}, {{ rec.nitrogen if rec.nitrogen is not none else 'null' }}, {{ rec.phosphorus if rec.phosphorus is not none else 'null' }}, {{ rec.potassium if rec.potassium is not none else 'null' }}, {{ rec.ph if rec.ph is not none else 'null' }}, {{ rec.moisture if rec.moisture is not none else 'null' }}, '{{ rec.soil_type or '' }}', '{{ rec.source }}')"><i class="fas fa-edit"></i></button>
+                            <form method="POST" action="{{ url_for('delete_soil_record', record_id=rec.id) }}" style="display:inline;" onsubmit="return confirm('Delete this soil record?')">
+                                <button type="submit" class="btn btn-danger btn-sm"><i class="fas fa-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <i class="fas fa-flask"></i>
+        <h3>No Soil Records Stored</h3>
+        <p>You can record physical soil test reports or in-situ sensor readings at any time.</p>
+        <button class="btn btn-primary" onclick="openModal('addSoilModal')"><i class="fas fa-plus"></i> Add Soil Record</button>
+    </div>
+</div>
+{% endif %}
+
+<div class="info-box" style="margin-top: 16px;">
+    <i class="fas fa-info-circle"></i>
+    <div>
+        <strong>Transparent Data Classification:</strong><br>
+        <span class="source-tag manual">MANUAL</span> Farmer field observation &nbsp;
+        <span class="source-tag lab">LAB</span> Soil testing laboratory report &nbsp;
+        <span class="source-tag sensor">SENSOR</span> Calibrated IoT probe sensor<br>
+        <em>Note: Satellite imagery alone cannot determine chemical NPK concentration without laboratory ground-truth calibration.</em>
+    </div>
+</div>
+
+<!-- Interactive Fertilizer & Nutrient Gap Calculator -->
+<div class="card" style="margin-top: 16px;">
+    <div class="card-header">
+        <i class="fas fa-calculator" style="color: var(--primary);"></i>
+        <h3>Karnataka Crop Nutrient &amp; Fertilizer Calculator (UAS Package of Practices)</h3>
+    </div>
+    <div class="card-body">
+        <p style="font-size: 14px; color: var(--text-light); margin-bottom: 16px;">
+            Calculate recommended fertilizer dosages (Urea, DAP, MOP) based on measured soil test values and the University of Agricultural Sciences (UAS, Bangalore/Dharwad) Recommended Dose of Fertilizers (RDF).
+        </p>
+        <div class="form-row">
+            <div class="form-group">
+                <label>Target Crop</label>
+                <select id="calcCrop">
+                    <option value="Sugarcane" {% if active_farm and active_farm.crop == 'Sugarcane' %}selected{% endif %}>Sugarcane (RDF: 250-100-125)</option>
+                    <option value="Rice" {% if active_farm and active_farm.crop == 'Rice' %}selected{% endif %}>Paddy / Rice (RDF: 100-50-50)</option>
+                    <option value="Ragi" {% if active_farm and active_farm.crop == 'Ragi' %}selected{% endif %}>Ragi / Finger Millet (RDF: 50-40-25)</option>
+                    <option value="Cotton" {% if active_farm and active_farm.crop == 'Cotton' %}selected{% endif %}>Cotton (RDF: 150-75-75)</option>
+                    <option value="Maize" {% if active_farm and active_farm.crop == 'Maize' %}selected{% endif %}>Maize (RDF: 150-75-40)</option>
+                    <option value="Groundnut" {% if active_farm and active_farm.crop == 'Groundnut' %}selected{% endif %}>Groundnut (RDF: 25-50-25)</option>
+                    <option value="Jowar">Jowar / Sorghum (RDF: 80-40-40)</option>
+                    <option value="Sunflower">Sunflower (RDF: 60-75-30)</option>
+                    <option value="Tomato">Tomato (RDF: 180-100-100)</option>
+                    <option value="Onion">Onion (RDF: 125-50-125)</option>
+                    <option value="Potato">Potato (RDF: 125-100-125)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Available Nitrogen (N) kg/ha</label>
+                <input type="number" id="calcN" value="{{ records[0].nitrogen if records and records[0].nitrogen is not none else '48.5' }}" step="0.1">
+            </div>
+            <div class="form-group">
+                <label>Available Phosphorus (P) kg/ha</label>
+                <input type="number" id="calcP" value="{{ records[0].phosphorus if records and records[0].phosphorus is not none else '26.0' }}" step="0.1">
+            </div>
+            <div class="form-group">
+                <label>Available Potassium (K) kg/ha</label>
+                <input type="number" id="calcK" value="{{ records[0].potassium if records and records[0].potassium is not none else '165.0' }}" step="0.1">
+            </div>
+            <div class="form-group">
+                <label>Soil pH</label>
+                <input type="number" id="calcPH" value="{{ records[0].ph if records and records[0].ph is not none else '6.7' }}" step="0.1">
+            </div>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="calculateFertilizer()" id="calcFertBtn">
+            <i class="fas fa-calculator"></i> Calculate Fertilizer Dosages
+        </button>
+
+        <div id="calcResults" style="margin-top: 16px; display: none;"></div>
+    </div>
+</div>
+<div class="modal-overlay" id="addSoilModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3><i class="fas fa-plus-circle" style="color: var(--primary); margin-right: 8px;"></i>Add Soil Record</h3>
+            <button class="modal-close" onclick="closeModal('addSoilModal')">&times;</button>
+        </div>
+        <form method="POST" action="{{ url_for('add_soil_record') }}">
+            {% if active_farm %}
+            <input type="hidden" name="farm_id" value="{{ active_farm.id }}">
+            <p style="font-size: 13px; color: var(--text-light); margin-bottom: 12px;">Linking to active farm: <strong>{{ active_farm.name }}</strong></p>
+            {% else %}
+            <div class="form-group">
+                <label for="soilFarm">Select Farm (Optional)</label>
+                <select id="soilFarm" name="farm_id">
+                    <option value="">-- No specific farm --</option>
+                    {% for farm in farms %}
+                    <option value="{{ farm.id }}">{{ farm.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Nitrogen (N) kg/ha</label>
+                    <input type="number" name="nitrogen" step="0.1" min="0" placeholder="e.g. 50.0">
+                </div>
+                <div class="form-group">
+                    <label>Phosphorus (P) kg/ha</label>
+                    <input type="number" name="phosphorus" step="0.1" min="0" placeholder="e.g. 24.5">
+                </div>
+                <div class="form-group">
+                    <label>Potassium (K) kg/ha</label>
+                    <input type="number" name="potassium" step="0.1" min="0" placeholder="e.g. 180.0">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Soil pH (0 - 14)</label>
+                    <input type="number" name="ph" step="0.1" min="0" max="14" placeholder="e.g. 6.8">
+                </div>
+                <div class="form-group">
+                    <label>Soil Moisture (%)</label>
+                    <input type="number" name="moisture" step="0.1" min="0" max="100" placeholder="e.g. 42.0">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Soil Type</label>
+                <select name="soil_type">
+                    <option value="">-- Select type (optional) --</option>
+                    <option value="Red Sandy Loam">Red Sandy Loam (Common in Karnataka)</option>
+                    <option value="Black Cotton Soil">Black Cotton Soil (North Karnataka)</option>
+                    <option value="Laterite Soil">Laterite Soil (Coastal / Malnad)</option>
+                    <option value="Alluvial Soil">Alluvial Soil</option>
+                    <option value="Clayey Loam">Clayey Loam</option>
+                    <option value="Sandy Soil">Sandy Soil</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Data Provenance</label>
+                    <select name="source">
+                        <option value="manual">Manual Entry / Field Observation</option>
+                        <option value="lab">Soil Testing Lab (STC)</option>
+                        <option value="sensor">In-field IoT Probe Sensor</option>
+                        <option value="demo">Demonstration / Reference</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Date Measured</label>
+                    <input type="date" name="measurement_date">
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block"><i class="fas fa-save"></i> Save Soil Record</button>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Soil Record Modal -->
+<div class="modal-overlay" id="editSoilModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3><i class="fas fa-edit" style="color: var(--primary); margin-right: 8px;"></i>Edit Soil Record</h3>
+            <button class="modal-close" onclick="closeModal('editSoilModal')">&times;</button>
+        </div>
+        <form method="POST" id="editSoilForm" action="">
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Nitrogen (N)</label>
+                    <input type="number" name="nitrogen" id="editN" step="0.1" min="0">
+                </div>
+                <div class="form-group">
+                    <label>Phosphorus (P)</label>
+                    <input type="number" name="phosphorus" id="editP" step="0.1" min="0">
+                </div>
+                <div class="form-group">
+                    <label>Potassium (K)</label>
+                    <input type="number" name="potassium" id="editK" step="0.1" min="0">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Soil pH</label>
+                    <input type="number" name="ph" id="editPH" step="0.1" min="0" max="14">
+                </div>
+                <div class="form-group">
+                    <label>Moisture %</label>
+                    <input type="number" name="moisture" id="editMoisture" step="0.1" min="0" max="100">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Soil Type</label>
+                <select name="soil_type" id="editSoilType">
+                    <option value="">Select type</option>
+                    <option value="Red Sandy Loam">Red Sandy Loam</option>
+                    <option value="Black Cotton Soil">Black Cotton Soil</option>
+                    <option value="Laterite Soil">Laterite Soil</option>
+                    <option value="Alluvial Soil">Alluvial Soil</option>
+                    <option value="Clayey Loam">Clayey Loam</option>
+                    <option value="Sandy Soil">Sandy Soil</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Data Provenance</label>
+                <select name="source" id="editSource">
+                    <option value="manual">Manual Entry</option>
+                    <option value="lab">Lab Analysis</option>
+                    <option value="sensor">Sensor Reading</option>
+                    <option value="demo">Demo Data</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block"><i class="fas fa-save"></i> Update Soil Record</button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function calculateFertilizer() {
+    var btn = document.getElementById('calcFertBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Calculating...';
+
+    var payload = {
+        crop: document.getElementById('calcCrop').value,
+        n: document.getElementById('calcN').value,
+        p: document.getElementById('calcP').value,
+        k: document.getElementById('calcK').value,
+        ph: document.getElementById('calcPH').value
+    };
+
+    fetch('/api/soil/calculate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+        var el = document.getElementById('calcResults');
+        el.style.display = 'block';
+        el.innerHTML = `
+            <div style="background: #e8f5e9; border: 1px solid var(--primary-light); border-radius: var(--radius); padding: 16px;">
+                <h4 style="color: var(--primary-dark); margin-bottom: 10px;">
+                    <i class="fas fa-check-circle"></i> Agronomic Calculation for ${data.crop_display}
+                </h4>
+                <div class="grid grid-3" style="margin-bottom: 14px;">
+                    <div style="background: #fff; padding: 12px; border-radius: var(--radius); border: 1px solid #c8e6c9;">
+                        <strong>Target Crop Demand (RDF):</strong><br>
+                        N: <strong>${data.target_rdf.n}</strong> kg/ha<br>
+                        P₂O₅: <strong>${data.target_rdf.p}</strong> kg/ha<br>
+                        K₂O: <strong>${data.target_rdf.k}</strong> kg/ha
+                    </div>
+                    <div style="background: #fff; padding: 12px; border-radius: var(--radius); border: 1px solid #c8e6c9;">
+                        <strong>Measured Soil Levels:</strong><br>
+                        N: ${data.soil_test.n} kg/ha<br>
+                        P: ${data.soil_test.p} kg/ha<br>
+                        K: ${data.soil_test.k} kg/ha
+                    </div>
+                    <div style="background: #fff; padding: 12px; border-radius: var(--radius); border: 1px solid #c8e6c9;">
+                        <strong>Calculated Net Deficit:</strong><br>
+                        N Gap: <strong style="color: var(--danger);">${data.deficits.n_gap}</strong> kg/ha<br>
+                        P Gap: <strong style="color: var(--danger);">${data.deficits.p_gap}</strong> kg/ha<br>
+                        K Gap: <strong style="color: var(--danger);">${data.deficits.k_gap}</strong> kg/ha
+                    </div>
+                </div>
+
+                <h4 style="color: var(--primary-dark); margin-bottom: 8px;">
+                    <i class="fas fa-boxes"></i> Commercial Fertilizer Recommendation (Per Acre &amp; Per Hectare)
+                </h4>
+                <div class="table-responsive" style="margin-bottom: 12px;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Commercial Fertilizer</th>
+                                <th>Dosage per Acre</th>
+                                <th>Dosage per Hectare</th>
+                                <th>Nutrient Supplied</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>DAP (18-46-0)</strong></td>
+                                <td><span class="status-badge badge-green">${data.commercial_fertilizers.dap_kg_acre} kg/acre</span></td>
+                                <td>${data.commercial_fertilizers.dap_kg_ha} kg/ha</td>
+                                <td>Supplies required Phosphorus + starter Nitrogen</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Urea (46% N)</strong></td>
+                                <td><span class="status-badge badge-green">${data.commercial_fertilizers.urea_kg_acre} kg/acre</span></td>
+                                <td>${data.commercial_fertilizers.urea_kg_ha} kg/ha</td>
+                                <td>Supplies remaining Nitrogen (split into 2-3 top dressings)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>MOP (60% K₂O)</strong></td>
+                                <td><span class="status-badge badge-green">${data.commercial_fertilizers.mop_kg_acre} kg/acre</span></td>
+                                <td>${data.commercial_fertilizers.mop_kg_ha} kg/ha</td>
+                                <td>Supplies Potassium for stalk strength &amp; drought resistance</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="info-box" style="margin-bottom: 0;">
+                    <i class="fas fa-flask"></i>
+                    <div>
+                        <strong>pH Status (${data.ph_analysis.status} — pH ${data.soil_test.ph}):</strong>
+                        ${data.ph_analysis.advice}
+                    </div>
+                </div>
+            </div>
+        `;
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-calculator"></i> Calculate Fertilizer Dosages';
+    })
+    .catch(function(err) {
+        document.getElementById('calcResults').innerHTML = '<div class="alert alert-danger"><span>Error calculating: ' + err.message + '</span></div>';
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-calculator"></i> Calculate Fertilizer Dosages';
+    });
+}
+    document.getElementById('editSoilForm').action = '/soil/' + id + '/edit';
+    document.getElementById('editN').value = (n !== null && n !== undefined) ? n : '';
+    document.getElementById('editP').value = (p !== null && p !== undefined) ? p : '';
+    document.getElementById('editK').value = (k !== null && k !== undefined) ? k : '';
+    document.getElementById('editPH').value = (ph !== null && ph !== undefined) ? ph : '';
+    document.getElementById('editMoisture').value = (moisture !== null && moisture !== undefined) ? moisture : '';
+    document.getElementById('editSoilType').value = soilType || '';
+    document.getElementById('editSource').value = source || 'manual';
+    openModal('editSoilModal');
+}
+</script>
+{% endblock %}

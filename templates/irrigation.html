@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+{% block title %}Smart Irrigation — PRJ_531{% endblock %}
+{% block page_title %}Smart Irrigation{% endblock %}
+{% block content %}
+<div class="section-header">
+    <h2><i class="fas fa-tint"></i> Smart Irrigation Advice</h2>
+    {% if active_farm %}
+    <span class="status-badge badge-green">Farm: {{ active_farm.name }}</span>
+    {% endif %}
+</div>
+
+{% if not active_farm %}
+<div class="card">
+    <div class="empty-state">
+        <i class="fas fa-tint"></i>
+        <h3>No Active Farm Selected</h3>
+        <p>Select an active farm from Farm Management to generate irrigation recommendations.</p>
+        <a href="{{ url_for('farms') }}" class="btn btn-primary"><i class="fas fa-tractor"></i> Go to Farm Management</a>
+    </div>
+</div>
+{% else %}
+
+<!-- Current Recommendation Card -->
+<div class="card">
+    <div class="card-header">
+        <i class="fas fa-lightbulb"></i>
+        <h3>Field Recommendation</h3>
+        <button class="btn btn-primary btn-sm" onclick="generateRecommendation()" id="genRecBtn" style="margin-left: auto;">
+            <i class="fas fa-sync-alt"></i> Recalculate Recommendation
+        </button>
+    </div>
+    <div class="card-body">
+        {% if recommendation %}
+        <div class="rec-card {{ recommendation.confidence }}">
+            <h3 style="color: var(--primary-dark); margin-bottom: 8px;">
+                <i class="fas fa-info-circle"></i> {{ recommendation.recommendation }}
+            </h3>
+            <p style="font-size: 15px; line-height: 1.6; color: var(--text);">{{ recommendation.reason }}</p>
+            <div class="rec-meta" style="margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border);">
+                <span><i class="fas fa-seedling"></i> Crop: <strong>{{ active_farm.crop or 'Unspecified' }}</strong></span>
+                <span><i class="fas fa-database"></i> Sources: <strong>{{ recommendation.data_sources|join(', ') if recommendation.data_sources else 'None' }}</strong></span>
+                <span><i class="fas fa-clock"></i> Calculated: <strong>{{ recommendation.last_updated[:16]|replace('T', ' ') if recommendation.last_updated else 'N/A' }}</strong></span>
+            </div>
+        </div>
+
+        {% if recommendation.calc %}
+        <!-- Transparent Calculation Breakdown Table -->
+        <div style="margin-top: 20px; background: #f9fbf9; border: 1px solid var(--primary-lighter); border-radius: var(--radius); padding: 16px;">
+            <h4 style="color: var(--primary-dark); margin-bottom: 12px; font-size: 15px;">
+                <i class="fas fa-calculator"></i> Transparent Agronomic Water Calculation (FAO-56 Model)
+            </h4>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Parameter</th>
+                            <th>Calculated Value</th>
+                            <th>Agronomic Formula / Method</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Reference Evapotranspiration (ET₀)</strong></td>
+                            <td><span class="status-badge badge-blue">{{ recommendation.calc.et0 }} mm/day</span></td>
+                            <td style="font-size: 13px; color: var(--text-light);">Atmospheric evaporative demand based on ambient temperature &amp; humidity</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Crop Coefficient (Kc)</strong></td>
+                            <td><span class="status-badge badge-green">{{ recommendation.calc.kc }} ({{ recommendation.calc.crop }})</span></td>
+                            <td style="font-size: 13px; color: var(--text-light);">FAO-56 Karnataka crop factor for {{ recommendation.calc.crop }}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Crop Evapotranspiration (ETc)</strong></td>
+                            <td><strong>{{ recommendation.calc.etc }} mm/day</strong></td>
+                            <td style="font-size: 13px; color: var(--text-light);"><code>ETc = ET₀ × Kc</code> (Total plant water consumption)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Precipitation Offset (Peff)</strong></td>
+                            <td>{{ recommendation.calc.eff_rain }} mm</td>
+                            <td style="font-size: 13px; color: var(--text-light);">Recent rainfall infiltration recharge (80% effective)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Net Daily Crop Water Demand</strong></td>
+                            <td><span class="status-badge {{ 'badge-green' if recommendation.calc.net_water_mm == 0 else 'badge-amber' }}">{{ recommendation.calc.net_water_mm }} mm/day</span></td>
+                            <td style="font-size: 13px; color: var(--text-light);"><code>Net = max(0, ETc - Peff)</code> &approx; <strong>{{ "{:,}".format(recommendation.calc.liters_per_acre) }} Liters / Acre / Day</strong></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Measured Soil Moisture</strong></td>
+                            <td>
+                                {% if recommendation.calc.soil_moisture is not none %}
+                                <strong>{{ recommendation.calc.soil_moisture }}%</strong> &mdash; <em>{{ recommendation.calc.moisture_status }}</em>
+                                {% else %}
+                                <span class="no-data">Unmeasured &mdash; Field check advised</span>
+                                {% endif %}
+                            </td>
+                            <td style="font-size: 13px; color: var(--text-light);">Ground-truth root zone moisture reading from soil tests/sensors</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+        {% else %}
+        <p class="no-data">No recommendation computed yet. Click "Recalculate Recommendation" to calculate based on field data.</p>
+        {% endif %}
+        <div id="genResult" style="margin-top: 10px;"></div>
+    </div>
+</div>
+
+<!-- Field Evidence & Inputs -->
+<div class="grid grid-2">
+    <!-- Weather Snapshot -->
+    <div class="card">
+        <div class="card-header">
+            <i class="fas fa-cloud-sun-rain"></i>
+            <h3>Weather &amp; Rainfall</h3>
+        </div>
+        <div class="card-body">
+            {% if latest_weather %}
+            <p><strong>Temperature:</strong> {{ latest_weather.temperature }}°C</p>
+            <p><strong>Relative Humidity:</strong> {{ latest_weather.humidity }}%</p>
+            <p><strong>Rainfall (Recent):</strong> {{ latest_weather.rainfall or 0 }} mm</p>
+            <p><strong>Current Sky Conditions:</strong> {{ latest_weather.conditions or 'Clear' }}</p>
+            <p style="font-size: 12px; color: var(--text-muted); margin-top: 10px;">
+                Source: <span class="source-tag live">{{ latest_weather.source }}</span>
+                &bull; Recorded {{ latest_weather.fetched_at.strftime('%d %b, %H:%M') if latest_weather.fetched_at else '' }}
+            </p>
+            {% else %}
+            <div class="empty-state" style="padding: 20px;">
+                <p>No weather snapshot available for this farm location.</p>
+                <a href="{{ url_for('weather') }}" class="btn btn-secondary btn-sm">Check Weather</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Soil Moisture -->
+    <div class="card">
+        <div class="card-header">
+            <i class="fas fa-tint"></i>
+            <h3>Measured Soil Moisture</h3>
+        </div>
+        <div class="card-body">
+            {% if latest_soil and latest_soil.moisture is not none %}
+            <div style="text-align: center; padding: 12px 0;">
+                <div style="font-size: 38px; font-weight: 700; color: {{ 'var(--success)' if latest_soil.moisture > 60 else ('var(--warning)' if latest_soil.moisture >= 30 else 'var(--danger)') }};">
+                    {{ latest_soil.moisture }}%
+                </div>
+                <p style="font-size: 14px; font-weight: 500; margin-top: 4px;">
+                    {% if latest_soil.moisture > 60 %}Adequate Moisture
+                    {% elif latest_soil.moisture >= 30 %}Moderate Moisture
+                    {% else %}Low Moisture — Dry Root Zone
+                    {% endif %}
+                </p>
+                <p style="font-size: 12px; color: var(--text-muted); margin-top: 6px;">
+                    Origin: <span class="source-tag {{ latest_soil.source }}">{{ latest_soil.source|upper }}</span>
+                    &bull; {{ latest_soil.measurement_date.strftime('%d %b %Y') if latest_soil.measurement_date else '' }}
+                </p>
+            </div>
+            {% else %}
+            <div class="empty-state" style="padding: 20px;">
+                <p>No soil moisture recorded yet.</p>
+                <a href="{{ url_for('soil') }}" class="btn btn-secondary btn-sm">Enter Soil Moisture</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Transparent Decision Rules -->
+<div class="info-box" style="margin-top: 16px;">
+    <i class="fas fa-balance-scale"></i>
+    <div>
+        <strong>Transparent Agronomic Rules:</strong> Recommendations are derived from measured ground soil moisture, recent precipitation thresholds, and crop classification. In accordance with platform guidelines, we do not issue automated artificial schedule timers or speculative volumetric amounts without calibrated soil-probe validation.
+    </div>
+</div>
+
+<!-- Historical Recommendation Logs -->
+<div class="card" style="margin-top: 16px;">
+    <div class="card-header">
+        <i class="fas fa-history"></i>
+        <h3>Past Recommendations Log</h3>
+    </div>
+    <div class="card-body">
+        {% if logs %}
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date &amp; Time</th>
+                        <th>Recommendation</th>
+                        <th>Agronomic Reason</th>
+                        <th>Crop</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for l in logs %}
+                    <tr>
+                        <td>{{ l.created_at.strftime('%d %b %Y, %H:%M') if l.created_at else '' }}</td>
+                        <td><strong>{{ l.recommendation }}</strong></td>
+                        <td style="font-size: 13px;">{{ l.reason or '--' }}</td>
+                        <td>{{ l.crop or '--' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="no-data">No previous irrigation advisories logged.</p>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function generateRecommendation() {
+    var btn = document.getElementById('genRecBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analyzing...';
+
+    fetch('/api/irrigation/generate', { method: 'POST' })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+        if (data.success) {
+            location.reload();
+        } else {
+            document.getElementById('genResult').innerHTML = '<div class="alert alert-danger"><span>' + (data.error || 'Failed to update') + '</span></div>';
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-sync-alt"></i> Update Recommendation';
+        }
+    })
+    .catch(function(err) {
+        document.getElementById('genResult').innerHTML = '<div class="alert alert-danger"><span>Error: ' + err.message + '</span></div>';
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-sync-alt"></i> Update Recommendation';
+    });
+}
+</script>
+{% endblock %}

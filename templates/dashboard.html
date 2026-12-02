@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — PRJ_531{% endblock %}
+{% block page_title %}Home / Dashboard{% endblock %}
+{% block content %}
+<div class="section-header">
+    <h2><i class="fas fa-tachometer-alt"></i> Farm Dashboard</h2>
+    {% if active_farm %}
+    <span class="status-badge badge-green"><i class="fas fa-check-circle"></i> Active Field: {{ active_farm.name }}</span>
+    {% endif %}
+</div>
+
+<!-- Real-Time Field Capture & Calculation Control Center -->
+<div class="card" style="margin-bottom: 20px; background: linear-gradient(135deg, #1b5e20 0%, #2e7d32 100%); color: white; padding: 18px 22px; border-radius: 12px; box-shadow: 0 4px 15px rgba(46,125,50,0.25);">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+        <div>
+            <h3 style="margin: 0 0 4px 0; color: white; font-size: 17px; display: flex; align-items: center; gap: 8px;">
+                <i class="fas fa-satellite" style="color: #a5d6a7;"></i> Capture Field &amp; Calculate Real-Time Agronomic Data
+            </h3>
+            <p style="margin: 0; font-size: 13px; color: #e8f5e9;">
+                Capture any of the 5 places to compute live Open-Meteo microclimate, Sentinel-2 dual-band NDVI, and UAS fertilizer &amp; irrigation demands:
+            </p>
+        </div>
+    </div>
+    
+    <div style="margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+        <button type="button" class="btn btn-sm" onclick="triggerCaptureAndCalculate('mandya')" style="background: white; color: #1b5e20; font-weight: 600; border: none; padding: 8px 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.15);">
+            🌾 Capture Mandya &amp; Calculate
+        </button>
+        <button type="button" class="btn btn-sm" onclick="triggerCaptureAndCalculate('mysuru')" style="background: white; color: #1b5e20; font-weight: 600; border: none; padding: 8px 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.15);">
+            🌽 Capture Mysuru &amp; Calculate
+        </button>
+        <button type="button" class="btn btn-sm" onclick="triggerCaptureAndCalculate('bengaluru')" style="background: white; color: #1b5e20; font-weight: 600; border: none; padding: 8px 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.15);">
+            🍅 Capture Bengaluru Rural &amp; Calculate
+        </button>
+        <button type="button" class="btn btn-sm" onclick="triggerCaptureAndCalculate('shivamogga')" style="background: white; color: #1b5e20; font-weight: 600; border: none; padding: 8px 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.15);">
+            🌴 Capture Shivamogga &amp; Calculate
+        </button>
+        <button type="button" class="btn btn-sm" onclick="triggerCaptureAndCalculate('dharwad')" style="background: white; color: #1b5e20; font-weight: 600; border: none; padding: 8px 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.15);">
+            ☁️ Capture Dharwad &amp; Calculate
+        </button>
+
+        <div style="margin-left: auto; display: flex; align-items: center; gap: 6px;">
+            <label style="font-size: 13px; color: #e8f5e9; font-weight: 600; margin: 0;">Switch Field:</label>
+            <select onchange="if(this.value) { triggerCaptureAndCalculate(this.value); }" style="background: white; color: #1b5e20; font-weight: 700; padding: 6px 12px; border-radius: 6px; border: none; font-size: 13px; cursor: pointer;">
+                <option value="">-- Select District Field --</option>
+                <option value="mandya" {% if active_farm and 'Mandya' in active_farm.name %}selected{% endif %}>🌾 Mandya (Sugarcane)</option>
+                <option value="mysuru" {% if active_farm and 'Mysuru' in active_farm.name %}selected{% endif %}>🌽 Mysuru (Ragi/Maize)</option>
+                <option value="bengaluru" {% if active_farm and 'Bengaluru' in active_farm.name %}selected{% endif %}>🍅 Bengaluru Rural (Tomato)</option>
+                <option value="shivamogga" {% if active_farm and 'Shivamogga' in active_farm.name %}selected{% endif %}>🌴 Shivamogga (Arecanut)</option>
+                <option value="dharwad" {% if active_farm and 'Dharwad' in active_farm.name %}selected{% endif %}>☁️ Dharwad (Cotton)</option>
+            </select>
+        </div>
+    </div>
+</div>
+
+{% if not active_farm %}
+<div class="card">
+    <div class="empty-state">
+        <i class="fas fa-tractor"></i>
+        <h3>No Active Farm Selected</h3>
+        <p>Click any of the 5 "Capture &amp; Calculate" buttons above to instantly load and calculate that place!</p>
+    </div>
+</div>
+{% else %}
+<!-- Stat Cards -->
+<div class="grid grid-4">
+    <div class="stat-card">
+        <div class="stat-icon green"><i class="fas fa-tractor"></i></div>
+        <div class="stat-info">
+            <h4>Captured Farm</h4>
+            <div class="stat-value" style="font-size: 16px; font-weight: 700;">{{ active_farm.name.split('—')[0] }}</div>
+            <div class="stat-sub">Crop: <strong>{{ active_farm.crop or 'General' }}</strong></div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon blue"><i class="fas fa-cloud-sun"></i></div>
+        <div class="stat-info">
+            <h4>Live Weather (Open-Meteo)</h4>
+            {% if latest_weather %}
+            <div class="stat-value">{{ latest_weather.temperature|default('--') }}°C</div>
+            <div class="stat-sub">{{ latest_weather.conditions or 'N/A' }} &bull; Rain: {{ latest_weather.rainfall|default(0) }} mm</div>
+            {% else %}
+            <div class="stat-value">--</div>
+            <div class="stat-sub">No weather data</div>
+            {% endif %}
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon green"><i class="fas fa-satellite"></i></div>
+        <div class="stat-info">
+            <h4>Calculated NDVI</h4>
+            {% if latest_satellite and latest_satellite.ndvi is not none %}
+            <div class="stat-value">{{ "%.2f"|format(latest_satellite.ndvi) }}</div>
+            <div class="stat-sub">
+                <span class="status-badge badge-green" style="font-size: 10px; padding: 2px 6px;"><i class="fas fa-satellite"></i> Copernicus S2</span>
+                {{ latest_satellite.observation_date.strftime('%d %b %Y') if latest_satellite.observation_date else '' }}
+            </div>
+            {% else %}
+            <div class="stat-value">--</div>
+            <div class="stat-sub">No satellite data</div>
+            {% endif %}
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon amber"><i class="fas fa-flask"></i></div>
+        <div class="stat-info">
+            <h4>Soil Nutrient Profile</h4>
+            {% if latest_soil %}
+            <div class="stat-value" style="font-size: 15px;">N:{{ latest_soil.nitrogen|default('--')|int }} P:{{ latest_soil.phosphorus|default('--')|int }} K:{{ latest_soil.potassium|default('--')|int }}</div>
+            <div class="stat-sub">
+                pH: {{ latest_soil.ph|default('--') }} &bull; Moisture: {{ latest_soil.moisture|default('--') }}%
+            </div>
+            {% else %}
+            <div class="stat-value">--</div>
+            <div class="stat-sub">No soil records</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Irrigation Recommendation -->
+<div class="card" style="margin-top: 16px;">
+    <div class="card-header">
+        <i class="fas fa-tint"></i>
+        <h3>Irrigation Calculation &amp; Advisory</h3>
+    </div>
+    <div class="card-body">
+        {% if latest_irrigation %}
+        <div class="rec-card {{ 'low' if 'insufficient' in latest_irrigation.recommendation|lower else 'medium' }}">
+            <h3>{{ latest_irrigation.recommendation }}</h3>
+            <p>{{ latest_irrigation.reason or 'No additional details.' }}</p>
+            <div class="rec-meta">
+                <span><i class="fas fa-clock"></i> {{ latest_irrigation.created_at.strftime('%d %b %Y, %H:%M') if latest_irrigation.created_at else 'N/A' }}</span>
+                <span><i class="fas fa-seedling"></i> {{ latest_irrigation.crop or active_farm.crop or 'N/A' }}</span>
+                <span><i class="fas fa-calculator"></i> Hargreaves ETc Engine</span>
+            </div>
+        </div>
+        {% else %}
+        <p class="no-data">Click any "Capture &amp; Calculate" button above to evaluate irrigation.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Recent Activity -->
+<div class="card" style="margin-top: 16px;">
+    <div class="card-header">
+        <i class="fas fa-history"></i>
+        <h3>Recent Telemetry &amp; Calculation Logs</h3>
+    </div>
+    <div class="card-body">
+        {% if recent_activity %}
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr><th>Type</th><th>Date</th><th>Details</th></tr>
+                </thead>
+                <tbody>
+                    {% for item in recent_activity %}
+                    <tr>
+                        <td><span class="status-badge badge-blue">{{ item.type }}</span></td>
+                        <td>{{ item.date.strftime('%d %b %Y, %H:%M') if item.date else 'N/A' }}</td>
+                        <td>{{ item.detail }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="no-data">No recent logs recorded for this farm.</p>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Calculation Result Modal -->
+<div class="modal-overlay" id="calcResultModal">
+    <div class="modal" style="max-width: 750px;">
+        <div class="modal-header">
+            <h3><i class="fas fa-calculator" style="color: var(--primary); margin-right: 8px;"></i>Agronomic Calculation Breakdown</h3>
+            <button class="modal-close" onclick="closeModal('calcResultModal'); location.reload();">&times;</button>
+        </div>
+        <div id="calcModalBody" style="padding: 10px 0;">
+            <div style="text-align: center; padding: 20px;">
+                <i class="fas fa-spinner fa-spin fa-2x" style="color: var(--primary);"></i>
+                <p style="margin-top: 10px; font-weight: 600;">Capturing place and calculating telemetry...</p>
+            </div>
+        </div>
+        <div style="text-align: right; margin-top: 15px; border-top: 1px solid var(--border); padding-top: 12px;">
+            <button class="btn btn-primary" onclick="closeModal('calcResultModal'); location.reload();">
+                <i class="fas fa-check"></i> View on Dashboard
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function triggerCaptureAndCalculate(placeKey) {
+    openModal('calcResultModal');
+    document.getElementById('calcModalBody').innerHTML = `
+        <div style="text-align: center; padding: 25px;">
+            <i class="fas fa-satellite fa-spin fa-2x" style="color: var(--primary);"></i>
+            <h4 style="margin: 12px 0 6px 0;">Capturing Field &amp; Executing Calculation Engine...</h4>
+            <p style="font-size: 13px; color: var(--text-muted); margin: 0;">
+                1. Capturing geographic boundary &bull; 2. Fetching Open-Meteo live feed &bull; 3. Computing Sentinel-2 NDVI &bull; 4. Computing FAO-56 ETc
+            </p>
+        </div>
+    `;
+
+    fetch('/api/capture-and-calculate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ place_key: placeKey })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (!data.success) {
+            document.getElementById('calcModalBody').innerHTML = `<div class="alert alert-danger">${data.message || 'Error occurred.'}</div>`;
+            return;
+        }
+
+        const c = data.calculations;
+        const p = data.place;
+
+        let html = `
+            <div style="background: #f1f8e9; border: 1px solid #c8e6c9; border-radius: 8px; padding: 12px 16px; margin-bottom: 14px;">
+                <div style="font-size: 16px; font-weight: 700; color: #1b5e20;">📍 Captured: ${p.name}</div>
+                <div style="font-size: 13px; color: #2e7d32; margin-top: 3px;">
+                    Crop: <strong>${p.crop}</strong> &bull; Lat: <strong>${p.latitude.toFixed(4)}° N</strong>, Lng: <strong>${p.longitude.toFixed(4)}° E</strong>
+                </div>
+            </div>
+
+            <div class="grid grid-2" style="gap: 12px;">
+                <!-- Sentinel-2 NDVI -->
+                <div style="background: #ffffff; border: 1px solid var(--border); border-radius: 8px; padding: 12px;">
+                    <h4 style="margin: 0 0 8px 0; font-size: 14px; color: var(--primary); display: flex; align-items: center; gap: 6px;">
+                        <i class="fas fa-satellite"></i> Sentinel-2 NDVI Spectral Calculation
+                    </h4>
+                    <div style="font-size: 20px; font-weight: 800; color: #2e7d32; margin-bottom: 4px;">
+                        NDVI: ${c.satellite_ndvi.ndvi}
+                    </div>
+                    <div style="font-size: 12px; color: var(--text-light); line-height: 1.4;">
+                        <strong>Formula:</strong> <code>(NIR - Red) / (NIR + Red)</code><br>
+                        <strong>Band 8 (NIR):</strong> ${c.satellite_ndvi.nir} &bull; <strong>Band 4 (Red):</strong> ${c.satellite_ndvi.red}<br>
+                        <strong>Stage:</strong> ${c.satellite_ndvi.stage} (${c.satellite_ndvi.canopy_density_pct}% canopy density)
+                    </div>
+                </div>
+
+                <!-- Evapotranspiration -->
+                <div style="background: #ffffff; border: 1px solid var(--border); border-radius: 8px; padding: 12px;">
+                    <h4 style="margin: 0 0 8px 0; font-size: 14px; color: #0288d1; display: flex; align-items: center; gap: 6px;">
+                        <i class="fas fa-tint"></i> Crop Water Demand (FAO-56)
+                    </h4>
+                    <div style="font-size: 20px; font-weight: 800; color: #0288d1; margin-bottom: 4px;">
+                        ${c.evapotranspiration.etc_mm_day} mm/day
+                    </div>
+                    <div style="font-size: 12px; color: var(--text-light); line-height: 1.4;">
+                        <strong>Hargreaves ET0:</strong> ${c.evapotranspiration.et0_mm_day} mm &bull; <strong>Crop Factor Kc:</strong> ${c.evapotranspiration.crop_factor_kc}<br>
+                        <strong>Net Irrigation Deficit:</strong> ${c.evapotranspiration.net_deficit_mm} mm/day<br>
+                        <strong>Irrigation Volume:</strong> <strong>${c.evapotranspiration.liters_per_acre.toLocaleString()}</strong> Liters/Acre/day
+                    </div>
+                </div>
+
+                <!-- Live Weather -->
+                <div style="background: #ffffff; border: 1px solid var(--border); border-radius: 8px; padding: 12px;">
+                    <h4 style="margin: 0 0 8px 0; font-size: 14px; color: #f57c00; display: flex; align-items: center; gap: 6px;">
+                        <i class="fas fa-cloud-sun"></i> Live Open-Meteo Weather Capture
+                    </h4>
+                    <div style="font-size: 18px; font-weight: 700; color: #e65100; margin-bottom: 4px;">
+                        ${c.weather.temperature}°C &bull; ${c.weather.conditions}
+                    </div>
+                    <div style="font-size: 12px; color: var(--text-light); line-height: 1.4;">
+                        <strong>Relative Humidity:</strong> ${c.weather.humidity}% &bull; <strong>Precipitation:</strong> ${c.weather.rainfall} mm<br>
+                        <strong>Data Source:</strong> Open-Meteo High-Resolution Agrometeorology
+                    </div>
+                </div>
+
+                <!-- Soil & Fertilizer -->
+                <div style="background: #ffffff; border: 1px solid var(--border); border-radius: 8px; padding: 12px;">
+                    <h4 style="margin: 0 0 8px 0; font-size: 14px; color: #6a1b9a; display: flex; align-items: center; gap: 6px;">
+                        <i class="fas fa-flask"></i> UAS Fertilizer Dose Calculation
+                    </h4>
+                    <div style="font-size: 12px; color: var(--text-light); line-height: 1.4;">
+                        <strong>Soil:</strong> ${c.soil_and_fertilizer.soil_type} (pH ${c.soil_and_fertilizer.ph}, Moisture: ${c.soil_and_fertilizer.moisture_pct}%)<br>
+                        <strong>Tested NPK:</strong> N: ${c.soil_and_fertilizer.nitrogen} &bull; P: ${c.soil_and_fertilizer.phosphorus} &bull; K: ${c.soil_and_fertilizer.potassium}<br>
+                        <strong>Fertilizer Dose:</strong> Urea: <strong>${c.soil_and_fertilizer.urea_kg_ha} kg/ha</strong>, DAP: <strong>${c.soil_and_fertilizer.dap_kg_ha} kg/ha</strong>, MOP: <strong>${c.soil_and_fertilizer.mop_kg_ha} kg/ha</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recommendation Summary Box -->
+            <div style="margin-top: 12px; background: #e8f5e9; border-left: 4px solid var(--primary); padding: 10px 14px; border-radius: 4px;">
+                <strong style="color: #1b5e20; font-size: 14px;"><i class="fas fa-check-circle"></i> Agronomic Advisory:</strong>
+                <div style="font-size: 13px; font-weight: 600; color: #2e7d32; margin-top: 2px;">${c.irrigation_advisory.recommendation}</div>
+                <div style="font-size: 12px; color: var(--text-light); margin-top: 3px;">${c.irrigation_advisory.reason}</div>
+            </div>
+        `;
+        document.getElementById('calcModalBody').innerHTML = html;
+    })
+    .catch(err => {
+        document.getElementById('calcModalBody').innerHTML = `<div class="alert alert-danger">Error: ${err.message}</div>`;
+    });
+}
+</script>
+{% endblock %}
